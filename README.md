@@ -1,22 +1,20 @@
 # aidan-daly.com
 
-A small, static coming-soon site for Aidan Daly. The homepage has a rendered 360-degree character turntable, pointer/touch dragging, keyboard rotation, glasses and recenter controls, and reduced-motion and data-saver support. The default portrait has no glasses. The high-resolution 144-view turntable is decoded in a small rolling cache, with a complete lightweight fallback for fast drags and poor connections. Both glasses options use matching 1024px, 144-view media with identical framing. The glasses upgrade has a versioned asset path so returning visitors do not reuse the older cached media. The figure turns once every 12 seconds while the horizontal typography keeps its 26-second counter-rotation. Both follow the display refresh rate, including during drag reversals. Same-direction dragging adds speed; opposite dragging reverses, coasts, and returns to the normal auto-spin.
+The [homepage](https://aidan-daly.com/) is a static, interactive coming-soon poster. Its hand-drawn SVG headline, portrait, monogram, and GitHub link render without JavaScript. No runtime packages, external fonts, tracking, or WebGL are required.
 
 ## Development
 
-No runtime dependencies. Node 20 or newer is sufficient.
+With Node 20 or newer, run `npm test` and `npm run build`. Serve `dist/` at the domain root. Vercel uses the build and output directory in `vercel.json`. The older bookshelf experiment stays in the repository and is no longer copied over the public homepage during the build.
 
-- `npm test` checks rotation math, content, accessibility hooks, media completeness, and deployment configuration.
-- `npm run build` copies `public/` to `dist/`.
+## Interaction
 
-The intended Vercel configuration serves `dist/`. The site is live at https://aidan-daly.com/. Automatic GitHub-to-Vercel deployment is pending repository access and connection in Vercel; current releases are deployed directly from the reviewed repository files. The primary domain is `aidan-daly.com`. Future projects can use their own Vercel projects and subdomains without changing this site's source or the domain's nameservers. No wildcard domain is attached to this project.
+- Drag or flick the character. Tap the character or the center label for one turn. Tap again to stop.
+- With keyboard focus on the portrait, use the arrow keys to rotate, Space or Enter to spin, and Home to face forward.
+- The glasses button switches looks. The three swatches change the headline and turntable color. Only this color preference is stored locally.
+- With reduced motion, tapping advances 45 degrees and releasing a drag stops immediately. Data saver skips high-resolution upgrades.
 
-## Character media
+## Assets
 
-The interactive figure uses genuine rendered camera angles from the existing Blender character, not an exposed downloadable 3D mesh. Source models and Blender files stay out of the public repository. Only finished rendered media is published.
+The initial image is the original 1024px still. Each look has a 72-view WebP sheet that loads on the first turn. Once motion stops at an angle, one matching high-resolution sheet can sharpen the image. The 144-angle renders are from Aidan’s existing model.
 
-Fonts: Instrument Serif, DM Sans, and Sora, distributed under the SIL Open Font License. See `public/assets/fonts/` for the license text.
-
-## Share previews
-
-Metadata is in the initial HTML, without JavaScript or user-agent-specific content. The preview uses the same rendered character and typography as the site. Static JPEG fallback is 1200×630. A muted 26-second MP4 loops the actual figure and counter-rotating type, with a 13-second figure turn for a seamless loop and the same 26-second text turn. The live interactive site keeps its 12-second figure pace. Optional local generation scripts use `@napi-rs/canvas`; video generation also needs `ffmpeg`. These tools are not runtime or deployment dependencies. Apple Messages support for directly linked MP4 previews is documented in [TN3156](https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages). Client caches and autoplay preferences can affect presentation; browser playback alone does not verify iMessage behavior.
+The optimized sheets are checked in. To recreate them, make `sharp@0.34.3` available and run `node scripts/pack-spin.mjs`. Normal builds do not need Sharp. The 1200×630 JPEG share card and touch icon are static. Prior share media remains available at the old URLs for cached links.

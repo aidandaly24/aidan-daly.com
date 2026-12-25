@@ -1,20 +1,32 @@
-import {readFile,stat} from 'node:fs/promises';
-for(const variant of ['no-glasses','glasses-hd']) {
- const dir=`public/assets/portrait-v2/${variant}/`,m=JSON.parse(await readFile(dir+'manifest.json','utf8'));
- if(m.type!=='rendered-turntable'||m.crop.length!==4)throw Error('Invalid rendered portrait manifest');
- if((m.frames!==144||m.sourceSize!==1024||m.hd?.pages.length!==12))throw Error('High-resolution sequence is incomplete');
- const files=[m.base,...(m.hd?.pages||[])];
- for(const item of files) {
-  if(!/^[a-z0-9-]+\.webp$/.test(item.url))throw Error('Invalid media path');
-  const info=await stat(dir+item.url);
-  if(info.size!==item.bytes||info.size===0)throw Error(`Incomplete portrait media: ${item.url}`);
- }
- for(let i=0;i<(m.hd?.pages.length||0);i++)if(m.hd.pages[i].start!==i*12||m.hd.pages[i].frames!==12)throw Error('Missing actual camera angles');
-}
-console.log('Validated complete portrait media.');
+import { readFile, stat } from 'node:fs/promises';
+import assert from 'node:assert/strict';
 
-const html=await readFile('public/index.html','utf8');
-if(html.includes('og:video')){
- const image=await stat('public/assets/aidan-daly-preview-v2.jpg'),icon=await stat('public/assets/apple-touch-icon.png'),video=await stat('public/assets/aidan-daly-preview-v2.mp4');
- if(video.size===0||image.size+icon.size+video.size>10_000_000)throw Error('Share preview is incomplete or exceeds the Messages resource budget');
+for (const look of ['no-glasses', 'glasses-hd']) {
+  const dir = 'public/assets/portrait-v2/' + look + '/';
+  const manifest = JSON.parse(await readFile(dir + 'manifest.json', 'utf8'));
+  assert.equal(manifest.type, 'rendered-turntable');
+  assert.deepEqual(manifest.crop, [0.3125, 0.0625, 0.375, 0.90625]);
+  assert.equal(manifest.frames, 144);
+  assert.equal(manifest.hd.pages.length, 12);
+  for (const [index, page] of manifest.hd.pages.entries()) {
+    assert.equal(page.url, 'hd-' + String(index).padStart(2, '0') + '.webp');
+    assert.deepEqual([page.start, page.frames, page.tileWidth, page.tileHeight, page.columns],
+      [index * 12, 12, 384, 928, 4]);
+    assert.equal((await stat(dir + page.url)).size, page.bytes);
+  }
+  for (const [file, width, height, limit] of [
+    ['poster.webp', 1024, 1024, 55000],
+    ['spin.webp', 2304, 2784, 510000]
+  ]) {
+    const data = await readFile(dir + file);
+    assert.ok(data.length < limit, file + ' exceeds the size budget');
+    assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8X');
+    assert.equal(data.readUInt32LE(4) + 8, data.length);
+    assert.equal(data.readUIntLE(24, 3) + 1, width);
+    assert.equal(data.readUIntLE(27, 3) + 1, height);
+  }
 }
+for (const file of ['aidan-daly-studio.jpg', 'studio-touch.png']) {
+  assert.ok((await stat('public/assets/' + file)).size > 0);
+}
+console.log('Validated portrait and preview assets.');
