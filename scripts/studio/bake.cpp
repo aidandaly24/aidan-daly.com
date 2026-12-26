@@ -143,6 +143,9 @@ int main(int argc,char**argv){
  int nv,nt;fread(&nv,4,1,input);fread(&nt,4,1,input);verts.resize(nv);tris.resize(nt);
  fread(verts.data(),sizeof(Vertex),nv,input);fread(tris.data(),sizeof(Tri),nt,input);fclose(input);
  bake(atoi(argv[1]));
+ FILE* o=fopen("occ.bin","wb");
+ fwrite(occ.data(),sizeof(float),occ.size(),o);
+ fclose(o);
  #pragma omp parallel for schedule(dynamic)
  for(int j=6;j<argc;j++)render(atoi(argv[j]),144,atoi(argv[2]),atof(argv[3]),atof(argv[4]),atof(argv[5]));
 }

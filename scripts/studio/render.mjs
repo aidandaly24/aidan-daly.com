@@ -85,7 +85,9 @@ function add(g, hex, fn = identity, id = 40, soft = false) {
   );
 }
 function ball(p, r, c, id = 40, fn = identity) {
-  let g = new T.SphereGeometry(1, 32, 20);
+  const size = Math.max(...r);
+  let g = size < 0.003 ? new T.SphereGeometry(1, 6, 4) :
+    size < 0.018 ? new T.SphereGeometry(1, 12, 8) : new T.SphereGeometry(1, 28, 18);
   g.scale(...r).translate(...p);
   add(g, c, fn, id, true);
 }
@@ -94,7 +96,7 @@ function line(list, rad, hex, id = 40, fn = identity, closed = false) {
     list.map((t) => fn(xyz(...t))),
     closed,
   );
-  add(new T.TubeGeometry(curve, Math.max(18, list.length * 3), rad, 9, closed), hex, identity, id, true);
+  add(new T.TubeGeometry(curve, list.length === 2 ? 1 : Math.max(10, list.length * 2), rad, rad < 0.002 ? 5 : 8, closed), hex, identity, id, true);
 }
 function native(m, mat, geo, shape, tint, normalAdjust = identity) {
   const pp = points(m);
@@ -148,52 +150,79 @@ const sheet = (i, sc = 2) =>
 const PI = Math.PI,
   cos = Math.cos,
   sin = Math.sin;
-const tilt = -0.046,
+const tilt = -0.026,
   headYaw = 0.105,
   torsoYaw = -0.32;
 const hatOffset = xyz(-0.012, 0.832, -0.005);
-function face(p) {
+function face(p, lip = false) {
   let { x, y, z } = p;
-  let fx = Math.abs(x),
-    front = smooth(0.0, 0.08, z);
-  // Pull in the temple and lower the brows. Warp lids, pupils and skin together.
-  const eye = front * Math.exp(-(((fx - 0.064) / 0.05) ** 4 + ((y - 0.933) / 0.053) ** 4));
-  x =
-    x * (1 - 0.082 * smooth(0.105, 0.19, fx) + 0.061 * smooth(0.9, 0.832, y) * smooth(0.765, 0.837, y)) -
-    0.13 * eye * (x - Math.sign(x) * 0.064);
-  y =
-    y -
-    0.35 * eye * (y - 0.933) -
-    0.019 * front * Math.exp(-(((y - 1.005) / 0.033) ** 4)) * smooth(0.146, 0.08, fx);
-  if (z > 0.08) {
-    const smile = Math.exp(-(((y - 0.841) / 0.035) ** 2 + ((fx - 0.041) / 0.022) ** 2));
-    y += smile * (x > 0 ? 0.006 : 0.002);
-    z -= 0.012 * smooth(0.115, 0.159, z) * smooth(0.978, 0.91, y) * smooth(0.85, 0.89, y);
+  const fx = Math.abs(x), front = smooth(0, 0.08, z);
+  const gaussian = (v, width) => Math.exp(-((v / width) ** 2));
+  const eye = front * Math.exp(-(((fx - 0.064) / 0.049) ** 4 + ((y - 0.933) / 0.053) ** 4));
+  const jaw = smooth(0.901, 0.825, y) * smooth(0.744, 0.802, y);
+  x *= 1 - 0.095 * smooth(0.1, 0.19, fx) + 0.074 * jaw + 0.197 * smooth(0.83, 0.777, y);
+  x -= 0.14 * eye * (x - Math.sign(x) * 0.064);
+  y -= 0.519 * eye * (y - 0.933) + 0.002 * eye;
+  y -= (0.014 - 0.001 * Math.sign(x)) * front *
+       Math.exp(-(((p.y - 1.006) / 0.035) ** 4)) * smooth(0.148, 0.088, fx);
+  if (z > 0.05) {
+    const bridge = gaussian(fx, 0.021) * gaussian(p.y - 0.916, 0.039);
+    z += 0.005 * bridge;
+    z -= 0.009 * smooth(0.119, 0.159, z) * smooth(0.951, 0.886, y) * smooth(0.85, 0.879, y);
+    y -= 0.004 * bridge;
+    z += 0.004 * gaussian(fx - 0.092, 0.029) * gaussian(y - 0.887, 0.028);
+    const mask = smooth(0.081, 0.058, fx) * smooth(0.817, 0.832, y) * smooth(0.867, 0.854, y);
+    if (!lip) z = mix(z, smileSurface(p.x, y), mask);
+    z += 0.009 * gaussian(p.y - 0.799, 0.018) * gaussian(fx, 0.05);
   }
-  if (y > 1.01) {
-    const l = smooth(1.01, 1.16, y);
-    x = x * (1 - 0.06 * smooth(0.14, 0.21, fx)) + 0.014 * l;
-    y += l * (0.013 + sin(x * 25) * 0.01);
-    z += l * 0.008;
+  y -= 0.017 * smooth(0.862, 0.78, y) * smooth(-0.07, 0.048, z);
+  if (y > 0.999) {
+    const l = smooth(0.999, 1.16, y);
+    x = x * (1 - 0.076 * smooth(0.12, 0.2, fx)) - 0.009 * l;
+    y += l * (-0.029 - sin(x * 21) * 0.009);
+    z += l * 0.005;
   }
   if (z < 0 && y < 0.94) y += 0.024 * smooth(0, -0.07, z) * smooth(0.94, 0.84, y);
-  let a = xyz(x * 0.755, (y - 0.79) * 0.788, z * 0.79);
+  let a = xyz(x * 0.708, (y - 0.79) * 0.795 + 0.015, z * 0.766);
   return a.applyAxisAngle(X, -0.018).applyAxisAngle(Z, tilt).applyAxisAngle(Y, headYaw).add(hatOffset);
+}
+function smileSurface(x, y) {
+  return 0.1155 - x * x * 3.5 + (y - 0.842) * 0.36;
+}
+
+// Curved ribbons on a shared arc. The corners lift and narrow independently.
+function smile() {
+  function band(low, high, depth, bulge, color, mat = 3, span = 1) {
+    const g = new T.PlaneGeometry(2, 2, 64, 5);
+    add(g, color, p => {
+      const u = p.x * span, t = (p.y + 1) / 2;
+      const x = 0.058 * u;
+      const center = 0.843 + u * u * 0.010 + 0.002 * u;
+      const size = Math.max(0, 1 - u * u) ** 0.81;
+      const y = center + size * mix(low, high, t);
+      const z = smileSurface(x, y) + depth + bulge * sin(PI * t) * size;
+      return face(xyz(x, y, z), true);
+    }, mat);
+  }
+  band(-0.010, 0.009, 0.0018, 0.0006, '#652822', 11);
+  band(-0.004, 0.008, 0.0032, 0.00065, '#fff4e4', 19, 0.85);
+  band(-0.014, -0.008, 0.0033, 0.0017, '#d87560');
+  band(0.007, 0.010, 0.0033, 0.0016, '#b95a47');
 }
 const fnorm = (n) => n.applyAxisAngle(X, -0.018).applyAxisAngle(Z, tilt).applyAxisAngle(Y, headYaw);
 function head(glasses = false) {
   for (const { m, mat, geo } of meshes) {
-    if (mat < 1 || mat > 18) continue;
+    if (mat < 1 || mat > 18 || mat === 11 || mat <= 2) continue;
     const isHair = mat >= 4 && mat <= 10;
     const brow = [1, 2, 14].includes(mat);
     const skin = (c, p) => {
-      if (isHair) return c.multiply(xyzColor(3.3, 2.3, 1.7));
-      if (brow) return c.multiplyScalar(0.69);
+      if (isHair) return c.multiply(xyzColor(4.9, 3.4, 2.2));
+      if (brow) return c.multiply(xyzColor(1.48, 1.1, 0.93));
       if (mat === 3 || mat === 16) {
         const blush =
           Math.exp(-(((p.y - 0.899) / 0.028) ** 2 + ((Math.abs(p.x) - 0.097) / 0.031) ** 2)) *
           smooth(0.02, 0.09, p.z);
-        c.multiply(xyzColor(1.24, 1.4, 1.54)).lerp(rgb('#ee9074'), 0.24 * blush);
+        c.multiply(xyzColor(1.2, 1.36, 1.59)).lerp(rgb('#ee9074'), 0.24 * blush);
       }
       return c;
     };
@@ -206,21 +235,57 @@ function head(glasses = false) {
       p.y -= t * (0.004 + 0.006 * cos(p.x * 69));
       const curl = smooth(0.99, 1.06, p.y) * smooth(0.08, 0.16, p.z);
       p.z -= curl * 0.012;
-      p.y -= curl * 0.014;
+      p.y -= curl * 0.007;
+      const fringe = smooth(1.087, 0.998, p.y) * smooth(0.06, 0.115, p.z);
+      p.x += Math.sign(p.x) * fringe * 0.01;
+      p.y += fringe * 0.001;
+      const side = smooth(0.105, 0.17, Math.abs(p.x)) * smooth(0.916, 1, p.y);
+      p.x *= 1 - 0.037 * side;
+      p.y += side * (0.002 + 0.004 * sin(p.x * 53 + p.z * 39));
+      p.z += side * (0.007 * sin(p.y * 66 + p.x * 41));
       return face(p);
     }
-    native(m, mat, geo, isHair ? hair : face, skin, fnorm);
+    native(m, mat, geo, isHair ? hair : (mat === 12 || mat === 13) ? (p) => {
+      const center = xyz(Math.sign(p.x) * 0.064 - 0.0015, 0.933, 0.075);
+      p.sub(center).applyAxisAngle(Y, Math.sign(p.x) * 0.092).add(center);
+      p.z += 0.00055;
+      return face(p);
+    } : mat === 16 ? (p) => {
+      p.y += 0.009;
+      return face(p);
+    } : brow && mat === 14 ? (p) => {
+      const f = Math.abs(p.x);
+      p.y = 0.984 + (p.y - 1.004) * 0.72 + 0.0115 * smooth(0.042, 0.108, f);
+      p.z += 0.0005;
+      return face(p);
+    } : face, skin, fnorm);
   }
   for (const s of [-1, 1]) {
-    const x = s * 0.056 - 0.001;
-    ball([x - 0.006, 0.941, 0.1165], [0.0049, 0.0069, 0.0024], '#fff6db', 62, face);
-    ball([x + 0.005, 0.927, 0.1155], [0.0018, 0.0022, 0.0013], '#fff3e3', 62, face);
+    const x = s * 0.0596 - 0.001;
+    ball([x - 0.006, 0.941, 0.1178], [0.0049, 0.0069, 0.0024], '#fff6db', 62, face);
+    ball([x + 0.005, 0.927, 0.1165], [0.0018, 0.0022, 0.0013], '#fff3e3', 62, face);
   }
+  smile();
   // Blend the part into a continuous crown.
   ball([0, 0.909, -0.055], [0.142, 0.103, 0.082], '#2d1d17', 4, face);
   ball([0, 1.09, 0.004], [0.127, 0.049, 0.102], '#322118', 4, face);
   for (const s of [-1, 1]) {
     ball([s * 0.109, 1.048, 0.049], [0.056, 0.069, 0.048], '#362318', 4, face);
+  }
+  for (const s of [-1, 1]) {
+    // Soft arcs connect the front sweep to the hair above each ear.
+    const lock = [[0.06,1.088,0.107], [0.116,1.06,0.095], [0.143,1.026,0.07],
+      [0.156,0.973,0.038], [0.15,0.939,0.027], [0.144,0.901,0.039]];
+    for (let j = 0; j < 4; j++) {
+      const curve = new T.CatmullRomCurve3(lock.map(([x,y,z],i) =>
+        xyz(s*(x+0.005 * j), y + 0.008 * j, z-0.011 * j-0.008*sin(i*1.5+j))));
+      const tube = new T.TubeGeometry(curve, 24, 1, 10);
+      let k = 0;
+      add(tube, ['#422b1d','#392318','#4f3423','#45291a'][j], p => {
+        const t = Math.floor(k++ / 11) / 24;
+        return face(p.sub(curve.getPointAt(t)).multiplyScalar(0.021 * (1 - t ** 2.7)).add(curve.getPointAt(t)));
+      }, 5);
+    }
   }
   if (glasses) addGlasses();
 }
@@ -228,7 +293,7 @@ function xyzColor(r, g, b) {
   return new T.Color().setRGB(r, g, b);
 }
 function addGlasses() {
-  const frame = (p) => fnorm(xyz(p.x * 0.76, (p.y - 0.79) * 0.788, p.z * 0.79)).add(hatOffset);
+  const frame = (p) => fnorm(xyz(p.x * 0.719, (p.y - 0.79) * 0.795 + 0.012, p.z * 0.775)).add(hatOffset);
   const shell = '#392820',
     brass = '#dca758';
   for (const s of [-1, 1]) {
@@ -776,83 +841,112 @@ function details() {
     }
 }
 
-// Everything below runs offline. No renderer or geometry goes into the browser.
-const prefix = join(root, 'public/assets/portrait-v3');
-function save(dir, file, data) {
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(dir + '/' + file, data);
+
+// Store baked ambient occlusion with the geometry. Lighting turns with the camera.
+import { MeshoptSimplifier } from 'meshoptimizer';
+import { gzipSync } from 'node:zlib';
+await MeshoptSimplifier.ready;
+const prefix = join(root, 'public/assets/portrait-v4');
+function save(file, data) {
+  fs.mkdirSync(prefix, { recursive: true });
+  fs.writeFileSync(join(prefix, file), data);
   console.log(file, data.length);
 }
-const fmt = (i) => String(i).padStart(2, '0');
-async function pack(name) {
-  const dir = prefix + '/' + name;
-  const manifest = {
-    type: 'rendered-turntable',
-    sourceSize: 1024,
-    frames: 144,
-    crop: [0.3125, 0.0625, 0.375, 0.90625],
-    hd: { framesPerPage: 12, pages: [] },
-  };
-  writeMesh();
-  const all = Array.from({ length: 144 }, (_, i) => i);
-  exec([216, 2, 0.05, 752, 881, ...all]);
-  const clips = [];
-  for (let page = 0; page < 12; page++) {
-    const parts = [];
-    for (let k = 0; k < 12; k++) {
-      let i = page * 12 + k;
-      const rgba = await sheet(i, 2).resize(384, 928).raw().toBuffer();
-      const raw = { width: 384, height: 928, channels: 4 };
-      parts.push({ input: rgba, raw, top: 928 * Math.floor(k / 4), left: 384 * (k % 4) });
-      if (i === 0) {
-        const poster = await sharp(rgba, { raw })
-          .extend({ left: 320, right: 320, top: 64, bottom: 32, background: '#00000000' })
-          .webp({ quality: 88, alphaQuality: 82, effort: 5 })
-          .toBuffer();
-        save(dir, 'poster.webp', poster);
-      }
-      if (!(i % 2)) {
-        const preview = await sharp(rgba, { raw }).resize(192, 464).raw().toBuffer();
-        clips.push({
-          input: preview,
-          raw: { width: 192, height: 464, channels: 4 },
-          top: 464 * Math.floor(i / 24),
-          left: 192 * ((i / 2) % 12),
-        });
-      }
-      fs.unlinkSync('view' + i + '.rgba');
-    }
-    const url = 'hd-' + fmt(page) + '.webp';
-    const atlas = await sharp({
-      create: { width: 1536, height: 2784, channels: 4, background: '#00000000' },
-    })
-      .composite(parts)
-      .webp({ quality: 78, alphaQuality: 64, effort: 4 })
-      .toBuffer();
-    save(dir, url, atlas);
-    manifest.hd.pages.push({
-      url,
-      columns: 4,
-      tileWidth: 384,
-      tileHeight: 928,
-      bytes: atlas.length,
-      start: page * 12,
-      frames: 12,
-    });
+function compact(baseCount, baseOcclusion) {
+  const total = vertices.length / 10;
+  const ambient = fs.readFileSync('occ.bin');
+  baseOcclusion.copy(ambient);
+  const attr = new Float32Array(vertices);
+  const remap = new Map(), idx = [];
+  const vbuf = Buffer.alloc(14 * total);
+  const groups = new Map();
+  for (let i = 0; i < triangles.length; i += 3) {
+    const id = i >= baseCount ? -1 : attr[triangles[i] * 10 + 9];
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(triangles[i], triangles[i + 1], triangles[i + 2]);
   }
-  const spin = await sharp({
-    create: { width: 2304, height: 2784, channels: 4, background: '#00000000' },
-  })
-    .composite(clips)
-    .webp({ quality: 50, alphaQuality: 42, effort: 5 })
-    .toBuffer();
-  save(dir, 'spin.webp', spin);
-  save(dir, 'manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+  let without;
+  for (const [id, group] of groups) {
+    if (id === -1) without = idx.length;
+    const hair = id >= 4 && id <= 10;
+    const ratio = hair ? 0.16 : [1, 2, 29, 40, 42].includes(id) ? 0.28 :
+      [3, 11, 12, 13, 14, 15, 17, 18, 19, 33, 50, 62].includes(id) ? 1 : 0.55;
+    const list = ratio === 1 ? group : MeshoptSimplifier.simplify(
+      new Uint32Array(group), attr, 10, 3 * Math.floor(group.length / 3 * ratio), 0.0035
+    )[0];
+
+    for (const k of list) {
+      if (!remap.has(k)) {
+        const offset = 14 * remap.size;
+        remap.set(k, remap.size);
+        const a = k * 10;
+        for (let j = 0; j < 3; j++) {
+          const p = j === 1 ? attr[a + j] - 0.56 : attr[a + j];
+          vbuf.writeInt16LE(Math.round(p * (j === 1 ? 50000 : 100000)), offset + 2 * j);
+          vbuf.writeInt8(Math.round(127 * attr[a + 3 + j]), offset + 6 + j);
+          vbuf[offset + 10 + j] = Math.round(255 * Math.sqrt(clamp(attr[a + 6 + j])));
+        }
+        vbuf[offset + 9] = attr[a + 9];
+        vbuf[offset + 13] = Math.round(255 * ambient.readFloatLE(4 * k));
+      }
+      idx.push(remap.get(k));
+    }
+  }
+  const count = remap.size;
+  console.log('gpu vertices', count, 'triangles', idx.length / 3);
+  // Byte planes and delta-coded indices keep the payload compact with ordinary gzip.
+  const data = Buffer.alloc(12 + count * 14 + 2 * idx.length);
+  data.writeUInt32LE(count, 0);
+  data.writeUInt32LE(without, 4);
+  data.writeUInt32LE(idx.length, 8);
+  for (let j = 0; j < 14; j++) {
+    for (let i = 0; i < count; i++) data[12 + j * count + i] = vbuf[i * 14 + j];
+  }
+  let at = 12 + count * 14;
+  if (count > 65535) throw new Error('Too many vertices');
+  let previous = 0;
+  for (const i of idx) {
+    const delta = (i - previous) & 65535;
+    data.writeUInt16LE(delta, at);
+    at += 2;
+    previous = i;
+  }
+  save('model.bin', gzipSync(data, { level: 9 }));
 }
+
+async function portrait(name) {
+  writeMesh();
+  // A separate high-sample opening image, plus one optional turntable for non-GL browsers.
+  exec([216, 4, 0.05, 752, 881, 0]);
+  for (const size of [1, 2]) {
+    const buffer = await sheet(0, 4)
+      .resize(384 * size, 928 * size)
+      .extend({ left: 320 * size, right: 320 * size, top: 64 * size, bottom: 32 * size, background: '#00000000' })
+      .webp({ quality: 89, alphaQuality: 91, effort: 5 }).toBuffer();
+    save(name + (size === 2 ? '@2x' : '') + '.webp', buffer);
+  }
+  const frames = Array.from({ length: 36 }, (_, i) => i * 4);
+  exec([128, 2, 0.05, 752, 881, ...frames]);
+  const parts = [];
+  const raw = { width: 432, height: 1044, channels: 4 };
+  for (const frame of frames) {
+    const input = await sheet(frame).resize(raw.width, raw.height).raw().toBuffer();
+    parts.push({ input, raw, left: raw.width * ((frame / 4) % 6), top: raw.height * Math.floor(frame / 24) });
+    fs.unlinkSync('view' + frame + '.rgba');
+  }
+  const atlas = await sharp({
+    create: { width: raw.width * 6, height: raw.height * 6, channels: 4, background: '#00000000' },
+  }).composite(parts).webp({ quality: 80, alphaQuality: 75, effort: 4 }).toBuffer();
+  save(name + '-turn.webp', atlas);
+}
+
 legs();
 jacket();
 details();
 head(false);
-await pack('no-glasses');
+await portrait('portrait');
+const baseCount = triangles.length;
+const baseOcclusion = fs.readFileSync('occ.bin');
 addGlasses();
-await pack('glasses-hd');
+await portrait('glasses');
+compact(baseCount, baseOcclusion);

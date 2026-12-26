@@ -58,7 +58,7 @@ h1 {
   color: var(--accent);
   transition: color .3s;
 }
-h1 svg { display: block; height: 100%; }
+h1 svg { display: block; height: 100%; overflow: visible; }
 .coming { width: calc(52.75% - min(12.6cqh, 8.2cqw)); }
 .soon { width: calc(47.25% - min(12.6cqh, 8.2cqw)); }
 .stage {
@@ -67,20 +67,20 @@ h1 svg { display: block; height: 100%; }
   top: 46%;
   transform: translate(-50%, -50%);
   height: min(100cqh, 65cqw);
-  aspect-ratio: 1;
+  aspect-ratio: 1 / 2;
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.stage[role] { pointer-events: auto; touch-action: pan-y; cursor: grab; }
+.stage[role] { pointer-events: auto; touch-action: pan-y pinch-zoom; cursor: grab; }
 .stage:active { cursor: grabbing; }
 .stage img, .stage canvas, .floor { position: absolute; pointer-events: none; }
-.stage img { width: 100%; height: 100%; }
-.stage canvas { left: 31.25%; top: 6.25%; width: 37.5%; height: 90.625%; }
+.stage img { left: -50%; width: 200%; height: 100%; }
+.stage canvas { left: 12.5%; top: 6.25%; width: 75%; height: 90.625%; }
 .floor {
-  width: 76%;
-  left: 12%;
+  width: 152%;
+  left: -26%;
   height: 11%;
   top: 86.95%;
   background:
@@ -158,11 +158,12 @@ button {
     height: min(60cqh, 126cqw);
   }
   .tools { bottom: 100%; left: 50%; }
+  .palette button { width: 44px; }
 }
 @media (max-width: 540px) {
   .location { flex-direction: column; gap: 2px; align-items: flex-end; font-size: 13px; }
   .clock { width: 1em; }
-  .palette button { width: 34px; }
+  .palette button { width: 44px; }
   .palette button::before { width: 20px; height: 20px; }
 }
 @media (max-width: 650px) and (aspect-ratio > 1/1) {
@@ -198,4 +199,13 @@ button {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; }
+}
+
+@media (max-width: 365px) and (max-aspect-ratio: 1/1) {
+  footer a { gap: 6px; font-size: 14px; }
+  .palette { margin-right: -10px; }
+}
+@media (pointer: coarse) and (min-width: 540px) {
+  .tools button:not(#spin) { width: 44px; height: 44px; min-height: 44px; }
+  .palette button { width: 44px; }
 }

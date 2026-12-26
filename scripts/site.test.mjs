@@ -11,15 +11,18 @@ test('the identity, headline and portrait render without the module or WebGL', (
   assert.match(html, /Aidan Daly/);
   assert.match(html, /<h1>[\s\S]*Coming soon[\s\S]*<\/h1>/);
   assert.match(html, /<img id="portrait"[^>]+width="1024"[^>]+height="1024"[^>]+fetchpriority="high"/);
-  assert.match(html, /portrait-v3\/no-glasses\/poster.webp/);
+  assert.match(html, /portrait-v4\/portrait.webp/);
   assert.doesNotMatch(html + css + js, /three\.module|bookshelf-live|\.glb\b|@import/);
-  assert.doesNotMatch(html + css, /spin\.webp|hd-\d\d\.webp/);
+  assert.doesNotMatch(html + css, /-turn\.webp|model\.bin|turn\.js/);
 });
 
 test('initial source and portrait fit together in 80 KB before compression', async () => {
-  const files = ['index.html', 'style.css', 'app.js', 'favicon.svg', 'assets/portrait-v3/no-glasses/poster.webp'];
+  const files = ['index.html', 'style.css', 'app.js', 'favicon.svg', 'assets/portrait-v4/portrait.webp'];
   const sizes = await Promise.all(files.map(async name => (await stat('public/' + name)).size));
-  assert.ok(sizes.reduce((sum, bytes) => sum + bytes, 0) < 80000);
+  const initial = sizes.reduce((sum, bytes) => sum + bytes, 0);
+  assert.ok(initial < 80000);
+  const retina = await stat('public/assets/portrait-v4/portrait@2x.webp');
+  assert.ok(initial - sizes.at(-1) + retina.size < 135000);
 });
 
 test('controls have names, keyboard help and motion preferences', () => {
@@ -35,13 +38,13 @@ test('controls have names, keyboard help and motion preferences', () => {
 });
 
 test('sharing metadata references the current static artwork', async () => {
-  const image = 'https://aidan-daly.com/assets/aidan-daly-studio-v3.jpg';
+  const image = 'https://aidan-daly.com/assets/aidan-daly-studio-v4.jpg';
   for (const name of ['og:image', 'twitter:image']) {
     assert.ok(html.includes(name + '" content="' + image + '"'));
   }
   assert.match(html, /og:image:width" content="1200"/);
   assert.match(html, /og:image:height" content="630"/);
-  assert.ok((await stat('public/assets/aidan-daly-studio-v3.jpg')).size > 0);
+  assert.ok((await stat('public/assets/aidan-daly-studio-v4.jpg')).size > 0);
   assert.ok((await stat('public/assets/studio-touch.png')).size > 0);
 });
 
@@ -55,4 +58,21 @@ test('Vercel serves static output with the existing content security policy', as
 test('the character has a contact shadow without a floor ring', () => {
   assert.match(html, /class="floor"/);
   assert.doesNotMatch(html + js + css, /class="orbit"|id="marker"|#marker|\.orbit\b/);
+});
+
+test('a turn keeps its resolution and never blends neighboring angles', async () => {
+  const renderer = await read('public/turn.js');
+  assert.match(html, /portrait@2x\.webp 2x/);
+  assert.match(js, /import\('\.\/turn\.js'\)/);
+  assert.match(js, /devicePixelRatio/);
+  assert.match(renderer, /gl\.drawElements/);
+  assert.doesNotMatch(js, /globalAlpha|globalCompositeOperation|hdTimer|settle\(/);
+  assert.match(js, /webglcontextlost/);
+});
+
+test('the same ink effect handles mouse and touch and can be disabled', () => {
+  assert.match(js, /pointermove', trace/);
+  assert.match(js, /pointerdown', trace/);
+  assert.match(js, /reduce\.matches \|\| !event\.isPrimary/);
+  assert.match(js, /clipPath/);
 });

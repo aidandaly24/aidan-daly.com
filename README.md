@@ -8,13 +8,14 @@ With Node 20 or newer, run `npm test` and `npm run build`. Serve `dist/` at the 
 
 ## Interaction
 
-- Drag or flick the character. Tap the character or the center label for one turn. Tap again to stop.
+- Drag or flick to turn. Tap the figure or center label to spin, and tap again to stop.
 - With keyboard focus on the portrait, use the arrow keys to rotate, Space or Enter to spin, and Home to face forward.
 - The glasses button switches looks. The three swatches change the headline and clock accent. Only this color preference is stored locally.
-- With reduced motion, tapping advances 45 degrees and releasing a drag stops immediately. Data saver skips high-resolution upgrades.
+- Touch or move the pointer over the lettering for a halftone effect. Turning the figure or changing colors also sends a wave across the headline.
+- With reduced motion, tapping advances 45 degrees, a released drag stops immediately and the headline stays still. Data saver skips pointer hover preloading.
 
 ## Assets
 
-The initial image is the 1024px jacket portrait. Each look has a 72-view WebP sheet that loads on the first turn. Once motion stops at an angle, one matching high-resolution sheet can sharpen the image. The 144-angle renders are from Aidan’s existing model.
+The browser selects a 1024 or 2048 pixel opening portrait. The first turn or mouse hover over the figure loads a small WebGL module and the compressed geometry with baked occlusion. The GPU draws only when the pose, angle or viewport changes. A 36-view WebP sheet supports browsers without WebGL 2 or gzip streams. Frames are never blended together.
 
-The new portrait is rendered offline with the existing Aidan model, custom clothing geometry, lighting, and two eyewear options. See [portrait source](scripts/studio/README.md) for regeneration steps. The 1200×630 JPEG share card and touch icon are static. Earlier media paths still work for cached links.
+See [portrait source](scripts/studio/README.md) for regeneration steps. The 1200×630 share card and touch icon are static. Earlier media paths remain available for cached links.
