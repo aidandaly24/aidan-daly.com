@@ -1,26 +1,35 @@
 # Portrait artwork
 
-The homepage uses the checked-in WebP files and compressed model under `public/assets/portrait-v6`. The website and its build do not run this renderer.
+The [homepage](https://aidan-daly.com/) and [close-up](https://aidan-daly.com/portrait/) share a single 3D model. The static site build uses the files checked into `public/assets/portrait-v8/`. No artwork tools run during deployment.
 
-![Front and both profile views of the portrait, plus the glasses look](../../public/assets/portrait-v6/close-up.jpg)
+![Front, three-quarter and side views with and without glasses](../../public/assets/portrait-v8/close-up.jpg)
 
-The front locks rest on a continuous hair surface that wraps around the ears and tapers into the nape. The face uses a continuous surface for the brow, cheeks, nose, lips and chin. Both irises follow the same gaze and stop at the eyelids. Inspect the enlarged proof as well as the page at normal size after changing the model.
+## Regenerating the artwork
 
-## Rebuilding the figure
-
-This optional step requires Node 20 or later and GNU C++ with OpenMP. On Linux, from the repository root, run
+Use Node 20 or later, GNU C++ with OpenMP and a Chromium installation with SwiftShader. Set `CHROMIUM_PATH` if the executable is outside `/usr/bin/chromium`. From the repository root, run
 
 ```sh
-npm install --no-save --package-lock=false --ignore-scripts three@0.180.0 sharp@0.34.3 meshoptimizer@0.23.0
+npm install --no-save --package-lock=false --ignore-scripts three@0.180.0 sharp@0.34.3 meshoptimizer@0.23.0 playwright-core@1.57.0
 node scripts/studio/render.mjs
+node scripts/studio/share.mjs
 npm test
 npm run build
 ```
 
-This overwrites the v6 artwork. The renderer uses a temporary directory, removed on exit. Regenerate the share card separately when the design changes.
+A full render overwrites the current model, proof, stills and fallback frames. Use `--draft` to work in the ignored `.openai/` directory with a faster occlusion pass, more inspection angles and two full-body images. Add `--mesh-only` to skip image generation. The renderer removes its working directory on exit.
 
-- `render.mjs` reads the skinned Aidan GLB, poses the figure and builds the clothing, accessories, hair, face and curved smile. The material indices refer to this specific GLB.
-- `bake.cpp` calculates per-vertex ambient occlusion, then renders a 4× supersampled front view and 36 fallback views per look. The 384×928 base crop starts at (320, 64) on a 1024px square. Positive angles turn the nose to screen right.
-- `compact()` simplifies the mesh per material, preserving the small facial features. It reuses the bare face's occlusion for both looks to keep shadows from the frames off the bare face. The glasses are a separate index range.
-- `model.bin` is gzip compressed. Three little-endian uint32s give the vertex count, index count without glasses and complete index count. Fourteen byte planes store quantized position, normal, material ID, color and ambient occlusion for each vertex. Delta-coded uint16 indices follow. The reader and matching camera and lights live in `public/turn.js`.
-- Update both renderers when changing projection or lighting. Keep asset paths versioned to prevent mismatched cached images.
+## Editing the figure
+
+- `render.mjs` poses the skinned Aidan GLB and builds the clothing and accessories. The material indices refer to that specific GLB.
+- `head.mjs` defines the head in local millimetres. It joins the jaw to the neck, shapes the facial features, fits the eyes to the lids, sweeps locks over the scalp and builds the optional tortoiseshell frames.
+- `bake.cpp` calculates ambient occlusion twice, once per look. Transparent lenses cast no solid shadow.
+- `compact()` simplifies the mesh by material and preserves the small facial features. A separate index range adds the frames, hinges and then the lenses. The extra occlusion from the frames applies only with glasses on.
+- `public/turn.js` handles both cameras, surface shading and lighting. `artwork.mjs` uses Chromium to render the compressed mesh with that same code, then resizes the results with Sharp. `share.mjs` captures the homepage artwork at twice the share card resolution.
+
+After editing, check the front, three-quarter and profile views in both looks. Compare the opening image with the first frame of a turn. Positive angles turn the nose to the right. The homepage uses a 384 × 928 crop starting at (320, 64) in the 1024px square image. Its fallback sheet uses 36 views at 10° intervals. The close-up loads individual fallback views and has a dedicated 35° preset.
+
+## Model format
+
+`model.bin` uses gzip. Three little-endian uint32 values give the vertex count, bare index count and full index count. Sixteen byte planes encode each vertex's position (6 bytes), normal (3), material (1), paint (3), ambient occlusion (1) and two detail bytes. Hair uses the detail channels for tangent direction. Other surfaces use the first channel for the additional frame shadow. Delta-coded uint16 indices follow.
+
+Version the assets and module URLs together when the format changes. The build checks the model, index order, image dimensions and file budgets. The tests also check gaze alignment and the fit of the glasses.

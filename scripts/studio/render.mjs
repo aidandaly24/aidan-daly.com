@@ -2,7 +2,8 @@ import { execFileSync as run } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import fs from 'node:fs';
-import sharp from 'sharp';
+import { buildHead, buildGlasses } from './head.mjs';
+import { renderArtwork } from './artwork.mjs';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -42,6 +43,7 @@ function points(m) {
   return pts;
 }
 
+const flow = new Map();
 const vertices = [],
   triangles = [];
 const rgb = (hex) => new T.Color(hex),
@@ -61,6 +63,7 @@ function pushGeo(geo, positions, normal, paint, mat) {
     const p = positions[i],
       n = normal(i).normalize(),
       c = paint(i);
+    if (geo.userData.flow) flow.set(base+i, geo.userData.flow[i]);
     vertices.push(p.x, p.y, p.z, n.x, n.y, n.z, c.r, c.g, c.b, mat);
   }
   if (geo.index) {
@@ -142,296 +145,10 @@ const exec = (args) =>
 run('g++', ['-std=c++17', '-O3', '-march=native', '-ffast-math', '-fopenmp', 'bake.cpp', '-o', 'bake'], {
   stdio: 'inherit',
 });
-const sheet = (i, sc = 2) =>
-  sharp(fs.readFileSync('view' + i + '.rgba'), {
-    raw: { width: 384 * sc, height: 928 * sc, channels: 4 },
-  });
-
-const PI = Math.PI,
-  cos = Math.cos,
-  sin = Math.sin;
-const tilt = 0.022,
-  headYaw = 0.042,
-  torsoYaw = -0.32;
-const hatOffset = xyz(-0.012, 0.832, 0.000);
-const fnorm = (n) => n.applyAxisAngle(X, 0.038).applyAxisAngle(Z, tilt).applyAxisAngle(Y, headYaw);
-function face(p) {
-  return fnorm(xyz(p.x * 0.717, (p.y - 0.79) * 0.778 + 0.017, p.z * 0.766)).add(hatOffset);
-}
-
-// Horizontal oval sections of the head, in millimeters. Interpolate the jaw,
-// cheek and brow profiles with continuous slopes.
-const sections = [
-  [757,   1,  54,  53],
-  [761,  34,  75,  20],
-  [770,  65,  91, -20],
-  [790, 100, 99, -67],
-  [813, 117, 102,-100],
-  [845, 126, 114,-128],
-  [887, 137, 118,-141],
-  [934, 139, 119,-147],
-  [976, 138, 125,-145],
-  [1024,131, 120,-135],
-  [1060,116, 101,-111],
-  [1095, 79,  67, -74],
-  [1115,  1,   0,  -1],
-];
-function profile(y, column, rows = sections) {
-  let i = 0;
-  while (i < rows.length - 2 && rows[i + 1][0] < y) i++;
-  const a = rows[Math.max(0, i-1)], b = rows[i], c = rows[i+1];
-  const d = rows[Math.min(rows.length-1, i+2)];
-  const h = c[0] - b[0], t = clamp((y - b[0])/h);
-  const m = h * (c[column] - a[column])/(c[0]-a[0]);
-  const n = h * (d[column] - b[column])/(d[0]-b[0]);
-  return mix(b[column], c[column], t*t*(3-2*t)) + t*(1-t)*((1-t)*m-t*n);
-}
-const bell = (x, w) => Math.exp(-((x/w)**2));
-const oval = (x, y, w, h) => bell(x,w)*bell(y,h);
-const smileLine = x => 841 + 3.9 * (x/46)**2 - 0.55 * x/46 - 0.8*bell(x, 7);
-function relief(x, y) {
-  const a = Math.abs(x), lip = y - smileLine(x);
-  // Orbital rim, cheeks, philtrum, lips and chin.
-  let z = -5.6*oval(a-62,y-933,39,20) + 6.0*oval(a-60,y-964,45,14);
-  z += 9.2*oval(a-82,y-900,36,25) - 1.65*oval(a-45,lip,8,8);
-  z += 1.35*oval(a-7,y-860,4,9);
-  z += bell(x,34) * (4.0*bell(lip-4,5.2) + 5.4*bell(lip+6,7) - 0.9*bell(lip+15,8));
-  z += 2.2*oval(x,y-794,45,17);
-  // One continuous bridge, rounded tip and nostril wings.
-  z += 12.5*oval(x,y-912,16,46) + 14.1*oval(x,y-886,20,22) + 4.8*oval(x,y-878,15,12);
-  z += 9*oval(a-20,y-882,9,10) - 2.7*oval(a-14,y-877,6,4);
-  return z;
-}
-function front(x, y) {
-  const t = x/profile(y,1);
-  const bend = Math.sqrt(Math.max(0,1-t*t));
-  return profile(y,2)*bend**0.79 + relief(x,y)*smooth(0,0.45,bend);
-}
-const place = (x,y,z=front(x,y)) => face(xyz(x*.001,y*.001,z*.001));
-
-// Sample the sculpt into indexed patches. Variable spacing concentrates the
-// tessellation around the center of the face and along the eyelids.
-function patch(cols, rows, id, sample) {
-  const g = new T.PlaneGeometry(2, 1, cols, rows);
-  const pos = g.attributes.position, pts = [], paints = [];
-  for (let i = 0; i < pos.count; i++) {
-    const [p, c] = sample(pos.getX(i),pos.getY(i)+0.5);
-    pos.setXYZ(i,p.x,p.y,p.z);
-    pts.push(p);
-    paints.push(typeof c === 'string' ? rgb(c) : c);
-  }
-  g.computeVertexNormals();
-  pushGeo(g,pts,i=>xyz().fromBufferAttribute(g.attributes.normal,i),i=>paints[i],id);
-}
-
-function sculpt() {
-  patch(100, 91, 3, (u,v) => {
-    const y = 757 + 358*v + 7*sin(2*PI*v);
-    const angle = u*PI*(0.49 + 0.51*u*u);
-    const x = profile(y,1)*sin(angle), a = Math.abs(x);
-    const z = cos(angle) >= 0 ? front(x,y) : -cos(angle)*profile(y,3);
-    const c = rgb('#de966e');
-    if (z > 0) {
-      const lip = y - smileLine(x);
-      c.lerp(rgb('#ef765b'),0.31*oval(a-86,y-893,34,25));
-      c.lerp(rgb('#c95243'),0.26*oval(x,y-885,25,13));
-      c.lerp(rgb('#763e32'),0.79*oval(a-15,y-876,6.0,3.2));
-      c.lerp(rgb('#a54f42'),0.45*oval(a-60,y-938,40,18));
-      c.lerp(rgb('#b56250'),0.27*oval(a-45,lip,6,7));
-      c.lerp(rgb('#b45242'),0.80*bell(lip-3,5.7)*bell(x,37));
-      c.lerp(rgb('#d26053'),0.77*bell(lip+5,6.8)*bell(x,33));
-      c.lerp(rgb('#7b645c'),0.23*smooth(845,798,y));
-    }
-    return [place(x,y,z),c];
-  });
-}
-function expression() {
-  patch(48,4,11,(u,v)=>{
-    const x = u * 46;
-    const y = smileLine(x) + (v-0.5) * 2.9 * (1-u*u)**0.55;
-    const color = rgb('#773b34').lerp(rgb('#b66a54'), u**4 + 0.2*(2*v-1)**2);
-    return [place(x,y,front(x,y)+0.72), color];
-  });
-}
-function eyes(s) {
-  const cx = 60*s, cy = 933;
-  const lids = x => {
-    const t = (x-cx)*s/30, f = Math.max(0,1-t*t)**0.68;
-    return [cy+1.75*t-9*f,cy+1.75*t+11.6*f];
-  };
-  const cornea = (x,y) => {
-    const [lo,hi] = lids(x);
-    return front(x,y)+0.8+0.042*(hi-y)*(y-lo);
-  };
-  patch(32,10,17,(u,v)=>{
-    const x = cx+30*u, y = mix(...lids(x),v);
-    const c = rgb('#fff5e6').lerp(rgb('#ad877d'),0.67*u**4+0.58*v**6);
-    return [place(x,y,cornea(x,y)),c];
-  });
-  // Both irises use the same gaze direction. Clip them to the eyelid arcs.
-  const px = cx-1.1, py = cy+1.9, r = 13.2;
-  patch(32,16,12,(u,v)=>{
-    const x = px+u*r, h = r*Math.sqrt(Math.max(0,1-u*u));
-    const [lo,hi] = lids(x);
-    const y = mix(Math.max(lo,py-h),Math.min(hi,py+h),v);
-    const d = Math.hypot(x-px,y-py)/r;
-    const iris = rgb('#321b12').lerp(rgb('#724025'),smooth(3,-12,y-py));
-    iris.lerp(rgb('#201614'),smooth(0.75,0.96,d));
-    iris.lerp(rgb('#100d0f'),smooth(0.66,0.54,d));
-    return [place(x,y,cornea(x,y)+0.48),iris];
-  });
-  for (const [dx,dy,size] of [[-4.1,4.0,3.25],[4,-4,1.15]]) {
-    const x = px+dx, y = py+dy;
-    ball([x*.001,y*.001,(cornea(x,y)+1.1)*.001],[size*.001,size*.00092,.0012],'#fff9e9',62,face);
-  }
-  for (const upper of [false,true]) {
-    patch(32,5,3,(u,v)=>{
-      const x = cx+30*u, [lo,hi] = lids(x);
-      const f = Math.max(0,1-u*u)**0.56;
-      const y = upper ? hi + 8*f*v : lo - 6*f*(1-v);
-      const z = front(x,y)+0.45+f*(2.2*sin(PI*v)+1.2*(upper ? 1-v : v));
-      const c = rgb('#df9875').lerp(rgb('#ae6350'),upper ? 0.6*(1-v) : 0.25*v);
-      return [place(x,y,z),c];
-    });
-  }
-  patch(32,2,15,(u,v)=>{
-    const x = cx+30*u, hi = lids(x)[1];
-    const y = hi+(v-.44)*(3.1+1.4*s*u)*(1-u*u)**0.5;
-    return [place(x,y,front(x,y)+3.1),'#4a2820'];
-  });
-  patch(36,5,14,(u,v)=>{
-    const t = (u*s+1)/2, x = s*(25+79*t);
-    const arc = 959.5 + 5.7*sin(PI*t) - 6*t*t + (s>0 ? 1.7 : 0);
-    const thickness = (13.7-3.7*t)*smooth(0,0.095,t)**0.35*smooth(1,0.64,t)**0.53;
-    const y = arc + thickness*(v-0.5);
-    const c = rgb('#40261d').lerp(rgb('#81503a'),0.32*v+0.24*t);
-    return [place(x,y,front(x,y)+0.85+1.55*sin(PI*v)),c];
-  });
-}
-// Continuous scalp, from the tapered neckline up to the crown. The front
-// sweeps meet the volume beneath them, even from a true profile.
-function scalp() {
-  const outline = [
-    [776,  70,  80,  84], [794, 93,  88, 100], [822, 121, 100, 130], [866, 140, 122, 155],
-    [912, 145, 127, 173], [965, 153, 133, 177], [1002, 156, 137, 172],
-    [1040,150, 137, 158], [1076,130, 114, 132], [1100,103,  91, 102],
-    [1120, 65,  55,  65], [1130, 32,  29,  32], [1134, 0, 0, 0],
-  ];
-  patch(160, 42, 4, (u,v) => {
-    const theta = PI*u, a = Math.abs(theta);
-    const hairline = 1070 - 82*smooth(0.19,0.83,a) - 40*smooth(0.88,1.21,a)
-      - 52*bell(a-1.395,.17) - 139*smooth(1.76,2.31,a) - 13*smooth(2.31,3.12,a);
-    const low = hairline + 2.5*sin(12*theta) + 1.8*sin(24*theta);
-    const y = low + (1134-low)*sin(PI*v/2);
-    const t = (y-965)/167;
-    const phase = a*21 + 1.6*sin(a*4 + 4*t) + 0.9*sin(7*t+a) - 2*t;
-    const fade = smooth(0,.08,v) * smooth(.96,.55,v);
-    const wave = fade*(1.8*sin(phase) + 0.62*sin(2*phase+0.7) + 0.38*cos(3*phase));
-    const edge = (1-smooth(0,0.115,v));
-    const tuck = (1 - smooth(0,.032,v)) * 16 + edge*4;
-    const x = (profile(y,1,outline)+wave-tuck)*sin(theta);
-    const fall = bell(a-0.64,0.46)*bell(y-1041,66);
-    const z = (profile(y,cos(theta)>0?2:3,outline)+wave-tuck)*cos(theta)
-      + 18*fall*smooth(0,0.115,v);
-    const tint = rgb('#39251b').lerp(rgb('#67412d'),0.27+fade*(0.15*sin(phase)+0.08*sin(2*phase)));
-    tint.lerp(rgb('#523628'),0.60*fall);
-    tint.lerp(rgb('#2b1e18'),0.56*smooth(1010,840,y));
-    return [place(x,y,z),tint];
-  });
-}
-// Rounded ears, rotated toward the cheeks. The helix rolls into the bowl
-// instead of leaving the back of the ear open in silhouette.
-function ear(s) {
-  patch(42, 23, 16, (u,v) => {
-    const angle = u * PI*s, depth = -cos(PI*v), r = sin(PI*v);
-    const a = r*cos(angle), b = r*sin(angle);
-    const w = a*(26 + 4*b);
-    const rim = depth > 0 ? 5*bell(r-0.78,0.12) - 6*oval(a,b-0.1,0.55,0.62) : 0;
-    const fold = depth>0 ? 4*oval(a+.27,b-.12,.21,.40) + 2.8*oval(a-.08,b-.43,.39,.21)
-      - 3.6*oval(a-.13,b+.06,.30,.35) : 0;
-    const h = 14*depth + rim + fold;
-    const x = s * (142 + 0.68*w + 0.73*h + 3*b);
-    const z = -22 - 0.73*w + 0.68*h - 8*b;
-    const c = rgb('#de946f').lerp(rgb('#a65444'),depth > 0 ? .68*oval(a,b-0.14,.55,.67) : 0);
-    return [place(x,903+40*b,z),c];
-  });
-}
-function head(glasses = false) {
-  sculpt();
-  scalp();
-  expression();
-  eyes(-1);
-  eyes(1);
-  ear(-1);
-  ear(1);
-  for (const { m, mat, geo } of meshes) {
-    // Keep the two original front locks and their highlight strands.
-    if (!/continuous_curtain_canopy|^mesh_(21|33)(_|$)/.test(m.name)) continue;
-    function hair(p) {
-      const height = smooth(0.994, 1.168, p.y);
-      const end = smooth(0.116,0.203,Math.abs(p.x));
-      const fringe = smooth(1.080, 0.998, p.y) * smooth(0.03, 0.105, p.z);
-      p.x *= 1 - 0.153*end;
-      p.x -= 0.008*height;
-      p.z -= 0.018*smooth(0.035,0.14,p.z);
-      p.z -= 0.030*end + 0.031*fringe*smooth(0.025,0.09,Math.abs(p.x));
-      p.y -= 0.018*fringe + height*(0.018 + 0.008*sin(p.x*26));
-      p.y -= 0.016*end;
-      const seam = smooth(0.116,0,p.z);
-      p.y -= seam*0.030;
-      p.x *= 1 - 0.063*seam;
-      p.x *= 1 - 0.046*end*smooth(0.107,0.041,p.z);
-      p.y += 0.009*height;
-      p.y -= 0.008 * height * smooth(0.106,0.025,p.z);
-      p.y -= 0.004 * fringe * bell(p.x,0.06);
-      return face(p);
-    }
-    native(m,mat,geo,hair,c=>c.multiply(xyzColor(5.8,3.75,2.2)).lerp(rgb('#4f3323'),0.13),fnorm);
-  }
-  if (glasses) addGlasses();
-}
+const PI = Math.PI, cos = Math.cos, sin = Math.sin;
+const torsoYaw = -0.32;
 function xyzColor(r, g, b) {
   return new T.Color().setRGB(r, g, b);
-}
-function addGlasses() {
-  const frame = (p) => fnorm(xyz(p.x * 0.719, (p.y - 0.79) * 0.778 + 0.017, p.z * 0.775)).add(hatOffset);
-  const shell = '#392820',
-    brass = '#dca758';
-  for (const s of [-1, 1]) {
-    let p = [];
-    for (let i = 0; i < 56; i++) {
-      const a = (i * PI) / 28;
-      let x = 0.065 + 0.055 * Math.sign(cos(a)) * Math.pow(Math.abs(cos(a)), 0.84) * (1 + 0.08 * sin(a));
-      let y = 0.933 + 0.047 * Math.sign(sin(a)) * Math.pow(Math.abs(sin(a)), 0.9);
-      p.push([x * s, y, 0.145 - x * 0.129 + (y - 0.928) * 0.055]);
-    }
-    line(p, 0.0045, shell, 60, frame, true);
-    line(
-      [
-        [0.11 * s, 0.96, 0.131],
-        [0.131 * s, 0.96, 0.122],
-        [0.15 * s, 0.953, 0.075],
-        [0.16 * s, 0.943, -0.012],
-        [0.158 * s, 0.928, -0.04],
-      ],
-      0.0051,
-      shell,
-      60,
-      frame,
-    );
-    ball([0.116 * s, 0.957, 0.132], [0.004, 0.0026, 0.002], brass, 61, frame);
-  }
-  line(
-    [
-      [-0.017, 0.939, 0.142],
-      [0, 0.945, 0.151],
-      [0.017, 0.939, 0.142],
-    ],
-    0.0048,
-    shell,
-    60,
-    frame,
-  );
 }
 
 const body = (p) => p.applyAxisAngle(Y, torsoYaw).add(xyz((-0.012 * (p.y - 0.46)) / 0.36, 0, 0));
@@ -662,16 +379,6 @@ function jacket(base = '#262b30', rib = '#171b20', seam = '#3f4548') {
       [0.809, 0, -0.004, 0.041, 0.037],
     ],
     '#dfd8c8',
-  );
-  loft(
-    [
-      [0.755, 0, 0, 0.052, 0.048],
-      [0.826, -0.005, -0.003, 0.046, 0.045],
-      [0.844, -0.006, -0.006, 0.05, 0.054],
-      [0.863, -0.008, -0.009, 0.056, 0.068],
-    ],
-    '#da9874',
-    3,
   );
   const panels = [
     [0.49, 0, 0, 0.13, 0.091, 0, 0, 0.24, 0],
@@ -949,22 +656,20 @@ function details() {
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { gzipSync } from 'node:zlib';
 await MeshoptSimplifier.ready;
-const prefix = join(root, 'public/assets/portrait-v6');
-function save(file, data) {
-  fs.mkdirSync(prefix, { recursive: true });
-  fs.writeFileSync(join(prefix, file), data);
-  console.log(file, data.length);
-}
+const draft = process.argv.includes('--draft');
+const prefix = draft ? join(root, '.openai') : join(root, 'public/assets/portrait-v8');
+fs.mkdirSync(prefix, { recursive: true });
 function compact(baseCount, baseOcclusion) {
   const total = vertices.length / 10;
   const ambient = fs.readFileSync('occ.bin');
-  baseOcclusion.copy(ambient);
+  const stride = 16;
   const attr = new Float32Array(vertices);
   const remap = new Map(), idx = [];
-  const vbuf = Buffer.alloc(14 * total);
+  const vbuf = Buffer.alloc(stride * total);
   const groups = new Map();
   for (let i = 0; i < triangles.length; i += 3) {
-    const id = i >= baseCount ? -1 : attr[triangles[i] * 10 + 9];
+    const material = attr[triangles[i] * 10 + 9];
+    const id = i >= baseCount && material !== 63 ? -1 : material;
     if (!groups.has(id)) groups.set(id, []);
     groups.get(id).push(triangles[i], triangles[i + 1], triangles[i + 2]);
   }
@@ -973,7 +678,7 @@ function compact(baseCount, baseOcclusion) {
     if (id === -1) without = idx.length;
     // Preserve the continuous scalp (4) and reduce only the fine strands (5–10).
     const strands = id > 4 && id <= 10;
-    const ratio = strands ? 0.20 : [1, 2, 29, 40, 42].includes(id) ? 0.28 :
+    const ratio = id === -1 || id === 63 ? 1 : strands ? 0.83 : [1, 2, 29, 40, 42].includes(id) ? 0.28 :
       [3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19, 33, 50, 62].includes(id) ? 1 : 0.55;
     const list = ratio === 1 ? group : MeshoptSimplifier.simplify(
       new Uint32Array(group), attr, 10, 3 * Math.floor(group.length / 3 * ratio), 0.0035
@@ -981,7 +686,7 @@ function compact(baseCount, baseOcclusion) {
 
     for (const k of list) {
       if (!remap.has(k)) {
-        const offset = 14 * remap.size;
+        const offset = stride * remap.size;
         remap.set(k, remap.size);
         const a = k * 10;
         for (let j = 0; j < 3; j++) {
@@ -991,7 +696,14 @@ function compact(baseCount, baseOcclusion) {
           vbuf[offset + 10 + j] = Math.round(255 * Math.sqrt(clamp(attr[a + 6 + j])));
         }
         vbuf[offset + 9] = attr[a + 9];
-        vbuf[offset + 13] = Math.round(255 * ambient.readFloatLE(4 * k));
+        const shaded = ambient.readFloatLE(4*k);
+        const bare = 4*k < baseOcclusion.length ? baseOcclusion.readFloatLE(4*k) : shaded;
+        vbuf[offset + 13] = Math.round(255 * bare);
+        // Two auxiliary bytes hold either a hair tangent or the extra contact
+        // shadow cast by the optional frames. The bare skin never sees it.
+        const [u,v] = flow.get(k) || [clamp(shaded - bare), 0];
+        vbuf[offset + 14] = Math.round(255*u);
+        vbuf[offset + 15] = Math.round(255*v);
       }
       idx.push(remap.get(k));
     }
@@ -999,14 +711,14 @@ function compact(baseCount, baseOcclusion) {
   const count = remap.size;
   console.log('gpu vertices', count, 'triangles', idx.length / 3);
   // Byte planes and delta-coded indices keep the payload compact with ordinary gzip.
-  const data = Buffer.alloc(12 + count * 14 + 2 * idx.length);
+  const data = Buffer.alloc(12 + count * stride + 2 * idx.length);
   data.writeUInt32LE(count, 0);
   data.writeUInt32LE(without, 4);
   data.writeUInt32LE(idx.length, 8);
-  for (let j = 0; j < 14; j++) {
-    for (let i = 0; i < count; i++) data[12 + j * count + i] = vbuf[i * 14 + j];
+  for (let j = 0; j < stride; j++) {
+    for (let i = 0; i < count; i++) data[12 + j * count + i] = vbuf[i * stride + j];
   }
-  let at = 12 + count * 14;
+  let at = 12 + count * stride;
   if (count > 65535) throw new Error('Too many vertices');
   let previous = 0;
   for (const i of idx) {
@@ -1015,63 +727,22 @@ function compact(baseCount, baseOcclusion) {
     at += 2;
     previous = i;
   }
-  save('model.bin', gzipSync(data, { level: 9 }));
-}
-
-// Keep a close-up of each look for checking the small features independently
-// of the page's responsive sizing. The homepage never requests this file.
-const portraits = [];
-async function proof(i) {
-  const input = await sheet(i,4)
-    .extract({ left: 252, top: 0, width: 990, height: 1236 })
-    .resize(400).png().toBuffer();
-  portraits.push({input,left: portraits.length * 400, top:0});
-}
-async function portrait(name) {
-  writeMesh();
-  // A separate high-sample opening image, plus one optional turntable for non-GL browsers.
-  exec([216, 4, 0.05, 752, 881, 0, 108, 36]);
-  if (name === 'portrait') {
-    await proof(0);
-    await proof(108);
-    await proof(36);
-  } else {
-    await proof(0);
-    const strip = await sharp({
-      create: {width:1600, height:502, channels:3, background:'#f8f7f2'},
-    }).composite(portraits).jpeg({quality:94, mozjpeg:true}).toBuffer();
-    save('close-up.jpg', strip);
-  }
-  for (const angle of [36, 108]) fs.unlinkSync('view'+angle+'.rgba');
-  for (const size of [1, 2]) {
-    const buffer = await sheet(0, 4)
-      .resize(384 * size, 928 * size)
-      .extend({ left: 320 * size, right: 320 * size, top: 64 * size, bottom: 32 * size, background: '#00000000' })
-      .webp({ quality: 89, alphaQuality: 91, effort: 5 }).toBuffer();
-    save(name + (size === 2 ? '@2x' : '') + '.webp', buffer);
-  }
-  const frames = Array.from({ length: 36 }, (_, i) => i * 4);
-  exec([128, 2, 0.05, 752, 881, ...frames]);
-  const parts = [];
-  const raw = { width: 432, height: 1044, channels: 4 };
-  for (const frame of frames) {
-    const input = await sheet(frame).resize(raw.width, raw.height).raw().toBuffer();
-    parts.push({ input, raw, left: raw.width * ((frame / 4) % 6), top: raw.height * Math.floor(frame / 24) });
-    fs.unlinkSync('view' + frame + '.rgba');
-  }
-  const atlas = await sharp({
-    create: { width: raw.width * 6, height: raw.height * 6, channels: 4, background: '#00000000' },
-  }).composite(parts).webp({ quality: 80, alphaQuality: 75, effort: 4 }).toBuffer();
-  save(name + '-turn.webp', atlas);
+  return gzipSync(data, { level: draft ? 2 : 9 });
 }
 
 legs();
 jacket();
 details();
-head(false);
-await portrait('portrait');
+buildHead(pushGeo);
 const baseCount = triangles.length;
+writeMesh();
+const samples = draft ? 72 : 384;
+exec([samples]);
 const baseOcclusion = fs.readFileSync('occ.bin');
-addGlasses();
-await portrait('glasses');
-compact(baseCount, baseOcclusion);
+buildGlasses(pushGeo);
+writeMesh();
+exec([samples]);
+const model = compact(baseCount, baseOcclusion);
+console.log('Packed model', model.length);
+fs.writeFileSync(join(prefix, 'model.bin'), model);
+if (!process.argv.includes('--mesh-only')) await renderArtwork({ root, prefix, model, draft });

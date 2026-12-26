@@ -11,17 +11,17 @@ test('the identity, headline and portrait render without the module or WebGL', (
   assert.match(html, /Aidan Daly/);
   assert.match(html, /<h1>[\s\S]*Coming soon[\s\S]*<\/h1>/);
   assert.match(html, /<img id="portrait"[^>]+width="1024"[^>]+height="1024"[^>]+fetchpriority="high"/);
-  assert.match(html, /portrait-v6\/portrait.webp/);
+  assert.match(html, /portrait-v8\/portrait.webp/);
   assert.doesNotMatch(html + css + js, /three\.module|bookshelf-live|\.glb\b|@import/);
   assert.doesNotMatch(html + css, /-turn\.webp|model\.bin|turn\.js/);
 });
 
 test('initial source and portrait fit together in 80 KB before compression', async () => {
-  const files = ['index.html', 'style.css', 'app.js', 'favicon.svg', 'assets/portrait-v6/portrait.webp'];
+  const files = ['index.html', 'style.css', 'app.js', 'favicon.svg', 'assets/portrait-v8/portrait.webp'];
   const sizes = await Promise.all(files.map(async name => (await stat('public/' + name)).size));
   const initial = sizes.reduce((sum, bytes) => sum + bytes, 0);
   assert.ok(initial < 80000);
-  const retina = await stat('public/assets/portrait-v6/portrait@2x.webp');
+  const retina = await stat('public/assets/portrait-v8/portrait@2x.webp');
   assert.ok(initial - sizes.at(-1) + retina.size < 135000);
 });
 
@@ -38,13 +38,13 @@ test('controls have names, keyboard help and motion preferences', () => {
 });
 
 test('sharing metadata references the current static artwork', async () => {
-  const image = 'https://aidan-daly.com/assets/aidan-daly-studio-v6.jpg';
+  const image = 'https://aidan-daly.com/assets/aidan-daly-studio-v8.jpg';
   for (const name of ['og:image', 'twitter:image']) {
     assert.ok(html.includes(name + '" content="' + image + '"'));
   }
   assert.match(html, /og:image:width" content="1200"/);
   assert.match(html, /og:image:height" content="630"/);
-  assert.ok((await stat('public/assets/aidan-daly-studio-v6.jpg')).size > 0);
+  assert.ok((await stat('public/assets/aidan-daly-studio-v8.jpg')).size > 0);
   assert.ok((await stat('public/assets/studio-touch.png')).size > 0);
 });
 
@@ -63,7 +63,7 @@ test('the character has a contact shadow without a floor ring', () => {
 test('a turn keeps its resolution and never blends neighboring angles', async () => {
   const renderer = await read('public/turn.js');
   assert.match(html, /portrait@2x\.webp 2x/);
-  assert.match(js, /import\('\.\/turn\.js'\)/);
+  assert.match(js, /import\('\.\/turn\.js\?v=8'\)/);
   assert.match(js, /devicePixelRatio/);
   assert.match(renderer, /gl\.drawElements/);
   assert.doesNotMatch(js, /globalAlpha|globalCompositeOperation|hdTimer|settle\(/);
@@ -78,7 +78,7 @@ test('the same ink effect handles mouse and touch and can be disabled', () => {
 });
 test('the two irises look in the same direction in the opening pose', async () => {
   const { gunzipSync } = await import('node:zlib');
-  const mesh = gunzipSync(await readFile('public/assets/portrait-v6/model.bin'));
+  const mesh = gunzipSync(await readFile('public/assets/portrait-v8/model.bin'));
   const count = mesh.readUInt32LE(0);
   // The turntable camera projects world X directly onto screen X at zero yaw.
   const xs = { iris: [], white: [] };
@@ -101,4 +101,49 @@ test('the two irises look in the same direction in the opening pose', async () =
   });
   assert.ok(gaze.every(shift => Math.abs(shift) < 0.05));
   assert.ok(Math.abs(gaze[0] - gaze[1]) < 0.04);
+});
+
+test('the frames sit below the brows and the lenses cover both eyes', async () => {
+  const { gunzipSync } = await import('node:zlib');
+  const mesh = gunzipSync(await readFile('public/assets/portrait-v8/model.bin'));
+  const count = mesh.readUInt32LE(0);
+  const word = (axis, i) => {
+    const lo = 12 + 2 * axis * count + i;
+    return ((mesh[lo] + (mesh[lo + count] << 8)) << 16) >> 16;
+  };
+  // Project the new model in millimetres, with the same tilt as the WebGL camera.
+  const points = new Map([[14, []], [17, []], [60, []], [63, []]]);
+  for (let i = 0; i < count; i++) {
+    const set = points.get(mesh[12 + count * 9 + i]);
+    if (!set) continue;
+    const x = word(0, i) / 100;
+    const y = (560 + word(1, i) / 50 - .05 * word(2, i) / 100) / Math.hypot(1, .05);
+    set.push({ x, y });
+  }
+  const bounds = (material, side, axis) => {
+    const values = points.get(material).filter(p => Math.sign(p.x) === side).map(p => p[axis]);
+    assert.ok(values.length);
+    return [Math.min(...values), Math.max(...values)];
+  };
+  for (const side of [-1, 1]) {
+    const [brow] = bounds(14, side, 'y');
+    const [, rim] = bounds(60, side, 'y');
+    assert.ok(brow - rim > 1, 'The rim should leave a visible gap beneath the eyebrow');
+    for (const axis of ['x', 'y']) {
+      const [start, end] = bounds(17, side, axis);
+      const [lo, hi] = bounds(63, side, axis);
+      assert.ok(start - lo > 4 && hi - end > 4, 'Keep the eyes clear of the rim');
+    }
+  }
+});
+
+test('the close-up uses the same version of the face and starts with glasses off', async () => {
+  const viewer = await read('public/portrait/index.html');
+  const script = await read('public/portrait/studio.js');
+  assert.match(viewer, /portrait-v8\/frames\/face-0\.webp/);
+  assert.match(viewer, /class="glasses" aria-pressed="false"/);
+  assert.match(script, /portrait-v8\/model\.bin/);
+  assert.match(script, /turn\.js\?v=8/);
+  assert.match(script, /webglcontextlost/);
+  assert.match(script, /prefers-reduced-motion/);
 });

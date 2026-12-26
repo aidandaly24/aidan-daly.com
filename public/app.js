@@ -49,11 +49,13 @@ const stage = $('.stage');
 const poster = $('#portrait');
 let canvas = $('.stage canvas');
 const glasses = $('#glasses');
+const bareDescription = poster.alt;
+const glassesDescription = 'A smiling 3D portrait of Aidan wearing tortoiseshell glasses, a dark AD jacket, jeans and sneakers.';
 const spin = $('#spin');
 const status = $('[role="status"]');
 const floor = $('.floor');
 const wrap = degrees => ((degrees % 360) + 360) % 360;
-const base = '/assets/portrait-v6/';
+const base = '/assets/portrait-v8/';
 let variant = 'portrait';
 let angle = 0;
 let drag = null;
@@ -109,7 +111,7 @@ function replaceCanvas() {
 async function start() {
   if (!window.WebGL2RenderingContext || !window.DecompressionStream) return null;
   try {
-    const { renderer } = await import('./turn.js');
+    const { renderer } = await import('./turn.js?v=8');
     const render = await renderer(canvas, base + 'model.bin');
     canvas.addEventListener('webglcontextlost', () => {
       engine = Promise.resolve(null);
@@ -178,6 +180,7 @@ async function prepare(next, needsFrames, ready) {
       const on = variant === 'glasses';
       glasses.setAttribute('aria-pressed', String(on));
       glasses.title = on ? 'Remove glasses' : 'Add glasses';
+      poster.alt = on ? glassesDescription : bareDescription;
       glasses.setAttribute('aria-label', glasses.title);
     }
     clearTimeout(loadingTimer);

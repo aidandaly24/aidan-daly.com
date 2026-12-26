@@ -11,6 +11,7 @@ With Node 20 or newer, run `npm test` and `npm run build`. Serve `dist/` at the 
 - Drag or flick to turn. Tap the figure or center label to spin, and tap again to stop.
 - With keyboard focus on the portrait, use the arrow keys to rotate, Space or Enter to spin, and Home to face forward.
 - The glasses button switches looks. The three swatches change the headline and clock accent. Only this color preference is stored locally.
+- The [portrait viewer](https://aidan-daly.com/portrait/) opens a larger view with front, three-quarter, side and back presets. Both pages start without glasses.
 - Touch or move the pointer over the lettering for a halftone effect. Turning the figure or changing colors also sends a wave across the headline.
 - With reduced motion, tapping advances 45 degrees, a released drag stops immediately and the headline stays still. Data saver skips pointer hover preloading.
 
