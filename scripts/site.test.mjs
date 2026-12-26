@@ -11,17 +11,17 @@ test('the identity, headline and portrait render without the module or WebGL', (
   assert.match(html, /Aidan Daly/);
   assert.match(html, /<h1>[\s\S]*Coming soon[\s\S]*<\/h1>/);
   assert.match(html, /<img id="portrait"[^>]+width="1024"[^>]+height="1024"[^>]+fetchpriority="high"/);
-  assert.match(html, /portrait-v5\/portrait.webp/);
+  assert.match(html, /portrait-v6\/portrait.webp/);
   assert.doesNotMatch(html + css + js, /three\.module|bookshelf-live|\.glb\b|@import/);
   assert.doesNotMatch(html + css, /-turn\.webp|model\.bin|turn\.js/);
 });
 
 test('initial source and portrait fit together in 80 KB before compression', async () => {
-  const files = ['index.html', 'style.css', 'app.js', 'favicon.svg', 'assets/portrait-v5/portrait.webp'];
+  const files = ['index.html', 'style.css', 'app.js', 'favicon.svg', 'assets/portrait-v6/portrait.webp'];
   const sizes = await Promise.all(files.map(async name => (await stat('public/' + name)).size));
   const initial = sizes.reduce((sum, bytes) => sum + bytes, 0);
   assert.ok(initial < 80000);
-  const retina = await stat('public/assets/portrait-v5/portrait@2x.webp');
+  const retina = await stat('public/assets/portrait-v6/portrait@2x.webp');
   assert.ok(initial - sizes.at(-1) + retina.size < 135000);
 });
 
@@ -38,13 +38,13 @@ test('controls have names, keyboard help and motion preferences', () => {
 });
 
 test('sharing metadata references the current static artwork', async () => {
-  const image = 'https://aidan-daly.com/assets/aidan-daly-studio-v5.jpg';
+  const image = 'https://aidan-daly.com/assets/aidan-daly-studio-v6.jpg';
   for (const name of ['og:image', 'twitter:image']) {
     assert.ok(html.includes(name + '" content="' + image + '"'));
   }
   assert.match(html, /og:image:width" content="1200"/);
   assert.match(html, /og:image:height" content="630"/);
-  assert.ok((await stat('public/assets/aidan-daly-studio-v5.jpg')).size > 0);
+  assert.ok((await stat('public/assets/aidan-daly-studio-v6.jpg')).size > 0);
   assert.ok((await stat('public/assets/studio-touch.png')).size > 0);
 });
 
@@ -78,7 +78,7 @@ test('the same ink effect handles mouse and touch and can be disabled', () => {
 });
 test('the two irises look in the same direction in the opening pose', async () => {
   const { gunzipSync } = await import('node:zlib');
-  const mesh = gunzipSync(await readFile('public/assets/portrait-v5/model.bin'));
+  const mesh = gunzipSync(await readFile('public/assets/portrait-v6/model.bin'));
   const count = mesh.readUInt32LE(0);
   // The turntable camera projects world X directly onto screen X at zero yaw.
   const xs = { iris: [], white: [] };

@@ -153,7 +153,7 @@ const PI = Math.PI,
 const tilt = 0.022,
   headYaw = 0.042,
   torsoYaw = -0.32;
-const hatOffset = xyz(-0.012, 0.832, -0.005);
+const hatOffset = xyz(-0.012, 0.832, 0.000);
 const fnorm = (n) => n.applyAxisAngle(X, 0.038).applyAxisAngle(Z, tilt).applyAxisAngle(Y, headYaw);
 function face(p) {
   return fnorm(xyz(p.x * 0.717, (p.y - 0.79) * 0.778 + 0.017, p.z * 0.766)).add(hatOffset);
@@ -162,25 +162,25 @@ function face(p) {
 // Horizontal oval sections of the head, in millimeters. Interpolate the jaw,
 // cheek and brow profiles with continuous slopes.
 const sections = [
-  [754,   1,  51,  50],
-  [758,  36,  84,  18],
-  [768,  65, 101, -22],
-  [789, 102, 109, -64],
-  [812, 118, 108, -87],
-  [846, 126, 114,-104],
-  [887, 137, 119,-116],
-  [934, 139, 119,-120],
-  [976, 138, 125,-118],
-  [1024,131, 120,-112],
-  [1060,116, 101, -93],
-  [1095, 79,  67, -66],
+  [757,   1,  54,  53],
+  [761,  34,  75,  20],
+  [770,  65,  91, -20],
+  [790, 100, 99, -67],
+  [813, 117, 102,-100],
+  [845, 126, 114,-128],
+  [887, 137, 118,-141],
+  [934, 139, 119,-147],
+  [976, 138, 125,-145],
+  [1024,131, 120,-135],
+  [1060,116, 101,-111],
+  [1095, 79,  67, -74],
   [1115,  1,   0,  -1],
 ];
-function profile(y, column) {
+function profile(y, column, rows = sections) {
   let i = 0;
-  while (i < sections.length - 2 && sections[i + 1][0] < y) i++;
-  const a = sections[Math.max(0, i-1)], b = sections[i], c = sections[i+1];
-  const d = sections[Math.min(sections.length-1, i+2)];
+  while (i < rows.length - 2 && rows[i + 1][0] < y) i++;
+  const a = rows[Math.max(0, i-1)], b = rows[i], c = rows[i+1];
+  const d = rows[Math.min(rows.length-1, i+2)];
   const h = c[0] - b[0], t = clamp((y - b[0])/h);
   const m = h * (c[column] - a[column])/(c[0]-a[0]);
   const n = h * (d[column] - b[column])/(d[0]-b[0]);
@@ -188,18 +188,18 @@ function profile(y, column) {
 }
 const bell = (x, w) => Math.exp(-((x/w)**2));
 const oval = (x, y, w, h) => bell(x,w)*bell(y,h);
-const smileLine = x => 841 + 8.4*(x/51)**2 + 2.55*x/51;
+const smileLine = x => 841 + 3.9 * (x/46)**2 - 0.55 * x/46 - 0.8*bell(x, 7);
 function relief(x, y) {
   const a = Math.abs(x), lip = y - smileLine(x);
   // Orbital rim, cheeks, philtrum, lips and chin.
   let z = -5.6*oval(a-62,y-933,39,20) + 6.0*oval(a-60,y-964,45,14);
-  z += 9.2*oval(a-82,y-900,36,25) - 4*oval(a-51,lip,8,8);
-  z += 2*oval(a-7,y-861,4,9);
-  z += bell(x,46) * (4.9*bell(lip-4,5.2) + 5.3*bell(lip+6,6.5) - 2.8*bell(lip+15,7));
-  z += 4.2*oval(x,y-793,45,18);
+  z += 9.2*oval(a-82,y-900,36,25) - 1.65*oval(a-45,lip,8,8);
+  z += 1.35*oval(a-7,y-860,4,9);
+  z += bell(x,34) * (4.0*bell(lip-4,5.2) + 5.4*bell(lip+6,7) - 0.9*bell(lip+15,8));
+  z += 2.2*oval(x,y-794,45,17);
   // One continuous bridge, rounded tip and nostril wings.
-  z += 13.5*oval(x,y-916,17,39) + 17.5*oval(x,y-886,21,17) + 5.6*oval(x,y-877,16,12);
-  z += 10*oval(a-20,y-882,9,9) - 2.7*oval(a-14,y-877,6,4);
+  z += 12.5*oval(x,y-912,16,46) + 14.1*oval(x,y-886,20,22) + 4.8*oval(x,y-878,15,12);
+  z += 9*oval(a-20,y-882,9,10) - 2.7*oval(a-14,y-877,6,4);
   return z;
 }
 function front(x, y) {
@@ -226,7 +226,7 @@ function patch(cols, rows, id, sample) {
 
 function sculpt() {
   patch(100, 91, 3, (u,v) => {
-    const y = 754 + 361*v + 7*sin(2*PI*v);
+    const y = 757 + 358*v + 7*sin(2*PI*v);
     const angle = u*PI*(0.49 + 0.51*u*u);
     const x = profile(y,1)*sin(angle), a = Math.abs(x);
     const z = cos(angle) >= 0 ? front(x,y) : -cos(angle)*profile(y,3);
@@ -235,11 +235,11 @@ function sculpt() {
       const lip = y - smileLine(x);
       c.lerp(rgb('#ef765b'),0.31*oval(a-86,y-893,34,25));
       c.lerp(rgb('#c95243'),0.26*oval(x,y-885,25,13));
-      c.lerp(rgb('#763e32'),0.76*oval(a-15,y-876,6.0,3.2));
+      c.lerp(rgb('#763e32'),0.79*oval(a-15,y-876,6.0,3.2));
       c.lerp(rgb('#a54f42'),0.45*oval(a-60,y-938,40,18));
-      c.lerp(rgb('#b56250'),0.51*oval(a-52,lip,7,9));
-      c.lerp(rgb('#b45242'),0.83*bell(lip-3,5.5)*bell(x,46));
-      c.lerp(rgb('#d26053'),0.88*bell(lip+5,7)*bell(x,41));
+      c.lerp(rgb('#b56250'),0.27*oval(a-45,lip,6,7));
+      c.lerp(rgb('#b45242'),0.80*bell(lip-3,5.7)*bell(x,37));
+      c.lerp(rgb('#d26053'),0.77*bell(lip+5,6.8)*bell(x,33));
       c.lerp(rgb('#7b645c'),0.23*smooth(845,798,y));
     }
     return [place(x,y,z),c];
@@ -247,8 +247,10 @@ function sculpt() {
 }
 function expression() {
   patch(48,4,11,(u,v)=>{
-    const x = u*51, y = smileLine(x)+1.0*bell(x,5)+(v-0.5)*3.5*(1-u*u)**0.56;
-    return [place(x,y,front(x,y)+0.82),rgb('#652a23').lerp(rgb('#ac5344'),u**6)];
+    const x = u * 46;
+    const y = smileLine(x) + (v-0.5) * 2.9 * (1-u*u)**0.55;
+    const color = rgb('#773b34').lerp(rgb('#b66a54'), u**4 + 0.2*(2*v-1)**2);
+    return [place(x,y,front(x,y)+0.72), color];
   });
 }
 function eyes(s) {
@@ -306,68 +308,85 @@ function eyes(s) {
     return [place(x,y,front(x,y)+0.85+1.55*sin(PI*v)),c];
   });
 }
+// Continuous scalp, from the tapered neckline up to the crown. The front
+// sweeps meet the volume beneath them, even from a true profile.
+function scalp() {
+  const outline = [
+    [776,  70,  80,  84], [794, 93,  88, 100], [822, 121, 100, 130], [866, 140, 122, 155],
+    [912, 145, 127, 173], [965, 153, 133, 177], [1002, 156, 137, 172],
+    [1040,150, 137, 158], [1076,130, 114, 132], [1100,103,  91, 102],
+    [1120, 65,  55,  65], [1130, 32,  29,  32], [1134, 0, 0, 0],
+  ];
+  patch(160, 42, 4, (u,v) => {
+    const theta = PI*u, a = Math.abs(theta);
+    const hairline = 1070 - 82*smooth(0.19,0.83,a) - 40*smooth(0.88,1.21,a)
+      - 52*bell(a-1.395,.17) - 139*smooth(1.76,2.31,a) - 13*smooth(2.31,3.12,a);
+    const low = hairline + 2.5*sin(12*theta) + 1.8*sin(24*theta);
+    const y = low + (1134-low)*sin(PI*v/2);
+    const t = (y-965)/167;
+    const phase = a*21 + 1.6*sin(a*4 + 4*t) + 0.9*sin(7*t+a) - 2*t;
+    const fade = smooth(0,.08,v) * smooth(.96,.55,v);
+    const wave = fade*(1.8*sin(phase) + 0.62*sin(2*phase+0.7) + 0.38*cos(3*phase));
+    const edge = (1-smooth(0,0.115,v));
+    const tuck = (1 - smooth(0,.032,v)) * 16 + edge*4;
+    const x = (profile(y,1,outline)+wave-tuck)*sin(theta);
+    const fall = bell(a-0.64,0.46)*bell(y-1041,66);
+    const z = (profile(y,cos(theta)>0?2:3,outline)+wave-tuck)*cos(theta)
+      + 18*fall*smooth(0,0.115,v);
+    const tint = rgb('#39251b').lerp(rgb('#67412d'),0.27+fade*(0.15*sin(phase)+0.08*sin(2*phase)));
+    tint.lerp(rgb('#523628'),0.60*fall);
+    tint.lerp(rgb('#2b1e18'),0.56*smooth(1010,840,y));
+    return [place(x,y,z),tint];
+  });
+}
+// Rounded ears, rotated toward the cheeks. The helix rolls into the bowl
+// instead of leaving the back of the ear open in silhouette.
+function ear(s) {
+  patch(42, 23, 16, (u,v) => {
+    const angle = u * PI*s, depth = -cos(PI*v), r = sin(PI*v);
+    const a = r*cos(angle), b = r*sin(angle);
+    const w = a*(26 + 4*b);
+    const rim = depth > 0 ? 5*bell(r-0.78,0.12) - 6*oval(a,b-0.1,0.55,0.62) : 0;
+    const fold = depth>0 ? 4*oval(a+.27,b-.12,.21,.40) + 2.8*oval(a-.08,b-.43,.39,.21)
+      - 3.6*oval(a-.13,b+.06,.30,.35) : 0;
+    const h = 14*depth + rim + fold;
+    const x = s * (142 + 0.68*w + 0.73*h + 3*b);
+    const z = -22 - 0.73*w + 0.68*h - 8*b;
+    const c = rgb('#de946f').lerp(rgb('#a65444'),depth > 0 ? .68*oval(a,b-0.14,.55,.67) : 0);
+    return [place(x,903+40*b,z),c];
+  });
+}
 function head(glasses = false) {
   sculpt();
+  scalp();
   expression();
   eyes(-1);
   eyes(1);
+  ear(-1);
+  ear(1);
   for (const { m, mat, geo } of meshes) {
-    if (mat === 16) {
-      native(m,mat,geo,p=>{
-        p.y += 0.006;
-        p.x *= 0.957;
-        return face(p);
-      },'#dc906f',fnorm);
-      continue;
-    }
-    if (mat < 4 || mat > 10) continue;
+    // Keep the two original front locks and their highlight strands.
+    if (!/continuous_curtain_canopy|^mesh_(21|33)(_|$)/.test(m.name)) continue;
     function hair(p) {
-      const t = smooth(-0.006, -0.04, p.z) * smooth(0.924, 0.805, p.y);
-      const wave = sin(p.x * 78 + p.y * 28) * 0.014;
-      p.z *= 1 - (0.263 + wave) * t;
-      p.z += 0.039 * smooth(0.866, 0.78, p.y) * smooth(-0.045, -0.09, p.z);
-      p.x *= 1 - 0.236 * t;
-      p.y -= t * (0.004 + 0.006 * cos(p.x * 69));
-      const curl = smooth(0.99, 1.06, p.y) * smooth(0.08, 0.16, p.z);
-      p.z -= curl * 0.012;
-      p.y -= curl * 0.007;
-      const fringe = smooth(1.087, 0.998, p.y) * smooth(0.06, 0.115, p.z);
-      p.x += Math.sign(p.x) * fringe * 0.01;
-      p.y += fringe * 0.001;
-      const side = smooth(0.105, 0.17, Math.abs(p.x)) * smooth(0.916, 1, p.y);
-      p.x *= 1 - 0.037 * side;
-      p.y += side * (0.002 + 0.004 * sin(p.x * 53 + p.z * 39));
-      p.z += side * (0.007 * sin(p.y * 66 + p.x * 41));
-      const height = smooth(0.997,1.168,p.y);
-      p.y -= height * (0.017 + 0.01*sin(p.x*26));
-      p.x -= 0.009*height;
-      p.x *= 1 - 0.087 * smooth(0.122,0.183,Math.abs(p.x));
-      p.y -= 0.017*fringe;
-      p.y -= 0.004*smooth(0.12,0.177,Math.abs(p.x))*smooth(1.02,1.09,p.y);
+      const height = smooth(0.994, 1.168, p.y);
+      const end = smooth(0.116,0.203,Math.abs(p.x));
+      const fringe = smooth(1.080, 0.998, p.y) * smooth(0.03, 0.105, p.z);
+      p.x *= 1 - 0.153*end;
+      p.x -= 0.008*height;
+      p.z -= 0.018*smooth(0.035,0.14,p.z);
+      p.z -= 0.030*end + 0.031*fringe*smooth(0.025,0.09,Math.abs(p.x));
+      p.y -= 0.018*fringe + height*(0.018 + 0.008*sin(p.x*26));
+      p.y -= 0.016*end;
+      const seam = smooth(0.116,0,p.z);
+      p.y -= seam*0.030;
+      p.x *= 1 - 0.063*seam;
+      p.x *= 1 - 0.046*end*smooth(0.107,0.041,p.z);
+      p.y += 0.009*height;
+      p.y -= 0.008 * height * smooth(0.106,0.025,p.z);
+      p.y -= 0.004 * fringe * bell(p.x,0.06);
       return face(p);
     }
     native(m,mat,geo,hair,c=>c.multiply(xyzColor(5.8,3.75,2.2)).lerp(rgb('#4f3323'),0.13),fnorm);
-  }
-  // Blend the part into a continuous crown.
-  ball([0, 0.909, -0.055], [0.142, 0.103, 0.082], '#2d1d17', 4, face);
-  ball([0, 1.066, 0.004], [0.127, 0.048, 0.102], '#322118', 4, face);
-  for (const s of [-1, 1]) {
-    ball([s * 0.109, 1.037, 0.049], [0.054, 0.062, 0.049], '#362318', 4, face);
-  }
-  for (const s of [-1, 1]) {
-    // Soft arcs connect the front sweep to the hair above each ear.
-    const lock = [[0.06,1.055,0.074], [0.109,1.049,0.079], [0.134,1.022,0.073],
-      [0.156,0.973,0.038], [0.15,0.939,0.027], [0.144,0.901,0.039]];
-    for (let j = 0; j < 4; j++) {
-      const curve = new T.CatmullRomCurve3(lock.map(([x,y,z],i) =>
-        xyz(s*(x+0.003 * j), y + 0.004 * j, z-0.011 * j-0.008*sin(i*1.5+j))));
-      const tube = new T.TubeGeometry(curve, 24, 1, 10);
-      let k = 0;
-      add(tube, ['#422b1d','#392318','#4f3423','#45291a'][j], p => {
-        const t = Math.floor(k++ / 11) / 24;
-        return face(p.sub(curve.getPointAt(t)).multiplyScalar(0.018 * (1 - t ** 2.7) * (0.3 + 0.7*smooth(0,0.32,t))).add(curve.getPointAt(t)));
-      }, 5);
-    }
   }
   if (glasses) addGlasses();
 }
@@ -647,8 +666,9 @@ function jacket(base = '#262b30', rib = '#171b20', seam = '#3f4548') {
   loft(
     [
       [0.755, 0, 0, 0.052, 0.048],
-      [0.832, -0.005, 0, 0.043, 0.04],
-      [0.863, -0.008, 0, 0.041, 0.039],
+      [0.826, -0.005, -0.003, 0.046, 0.045],
+      [0.844, -0.006, -0.006, 0.05, 0.054],
+      [0.863, -0.008, -0.009, 0.056, 0.068],
     ],
     '#da9874',
     3,
@@ -929,7 +949,7 @@ function details() {
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { gzipSync } from 'node:zlib';
 await MeshoptSimplifier.ready;
-const prefix = join(root, 'public/assets/portrait-v5');
+const prefix = join(root, 'public/assets/portrait-v6');
 function save(file, data) {
   fs.mkdirSync(prefix, { recursive: true });
   fs.writeFileSync(join(prefix, file), data);
@@ -951,9 +971,10 @@ function compact(baseCount, baseOcclusion) {
   let without;
   for (const [id, group] of groups) {
     if (id === -1) without = idx.length;
-    const hair = id >= 4 && id <= 10;
-    const ratio = hair ? 0.16 : [1, 2, 29, 40, 42].includes(id) ? 0.28 :
-      [3, 11, 12, 13, 14, 15, 17, 18, 19, 33, 50, 62].includes(id) ? 1 : 0.55;
+    // Preserve the continuous scalp (4) and reduce only the fine strands (5–10).
+    const strands = id > 4 && id <= 10;
+    const ratio = strands ? 0.20 : [1, 2, 29, 40, 42].includes(id) ? 0.28 :
+      [3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19, 33, 50, 62].includes(id) ? 1 : 0.55;
     const list = ratio === 1 ? group : MeshoptSimplifier.simplify(
       new Uint32Array(group), attr, 10, 3 * Math.floor(group.length / 3 * ratio), 0.0035
     )[0];
@@ -1002,25 +1023,26 @@ function compact(baseCount, baseOcclusion) {
 const portraits = [];
 async function proof(i) {
   const input = await sheet(i,4)
-    .extract({ left: 284, top: 0, width: 936, height: 1172 })
+    .extract({ left: 252, top: 0, width: 990, height: 1236 })
     .resize(400).png().toBuffer();
   portraits.push({input,left: portraits.length * 400, top:0});
 }
 async function portrait(name) {
   writeMesh();
   // A separate high-sample opening image, plus one optional turntable for non-GL browsers.
-  exec([216, 4, 0.05, 752, 881, 0, 14]);
+  exec([216, 4, 0.05, 752, 881, 0, 108, 36]);
   if (name === 'portrait') {
     await proof(0);
-    await proof(14);
+    await proof(108);
+    await proof(36);
   } else {
     await proof(0);
     const strip = await sharp({
-      create: {width:1200, height:502, channels:3, background:'#f8f7f2'},
+      create: {width:1600, height:502, channels:3, background:'#f8f7f2'},
     }).composite(portraits).jpeg({quality:94, mozjpeg:true}).toBuffer();
     save('close-up.jpg', strip);
   }
-  fs.unlinkSync('view14.rgba');
+  for (const angle of [36, 108]) fs.unlinkSync('view'+angle+'.rgba');
   for (const size of [1, 2]) {
     const buffer = await sheet(0, 4)
       .resize(384 * size, 928 * size)

@@ -53,7 +53,7 @@ const spin = $('#spin');
 const status = $('[role="status"]');
 const floor = $('.floor');
 const wrap = degrees => ((degrees % 360) + 360) % 360;
-const base = '/assets/portrait-v5/';
+const base = '/assets/portrait-v6/';
 let variant = 'portrait';
 let angle = 0;
 let drag = null;
