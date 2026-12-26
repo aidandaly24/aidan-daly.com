@@ -150,82 +150,177 @@ const sheet = (i, sc = 2) =>
 const PI = Math.PI,
   cos = Math.cos,
   sin = Math.sin;
-const tilt = -0.026,
-  headYaw = 0.105,
+const tilt = 0.022,
+  headYaw = 0.042,
   torsoYaw = -0.32;
 const hatOffset = xyz(-0.012, 0.832, -0.005);
-function face(p, lip = false) {
-  let { x, y, z } = p;
-  const fx = Math.abs(x), front = smooth(0, 0.08, z);
-  const gaussian = (v, width) => Math.exp(-((v / width) ** 2));
-  const eye = front * Math.exp(-(((fx - 0.064) / 0.049) ** 4 + ((y - 0.933) / 0.053) ** 4));
-  const jaw = smooth(0.901, 0.825, y) * smooth(0.744, 0.802, y);
-  x *= 1 - 0.095 * smooth(0.1, 0.19, fx) + 0.074 * jaw + 0.197 * smooth(0.83, 0.777, y);
-  x -= 0.14 * eye * (x - Math.sign(x) * 0.064);
-  y -= 0.519 * eye * (y - 0.933) + 0.002 * eye;
-  y -= (0.014 - 0.001 * Math.sign(x)) * front *
-       Math.exp(-(((p.y - 1.006) / 0.035) ** 4)) * smooth(0.148, 0.088, fx);
-  if (z > 0.05) {
-    const bridge = gaussian(fx, 0.021) * gaussian(p.y - 0.916, 0.039);
-    z += 0.005 * bridge;
-    z -= 0.009 * smooth(0.119, 0.159, z) * smooth(0.951, 0.886, y) * smooth(0.85, 0.879, y);
-    y -= 0.004 * bridge;
-    z += 0.004 * gaussian(fx - 0.092, 0.029) * gaussian(y - 0.887, 0.028);
-    const mask = smooth(0.081, 0.058, fx) * smooth(0.817, 0.832, y) * smooth(0.867, 0.854, y);
-    if (!lip) z = mix(z, smileSurface(p.x, y), mask);
-    z += 0.009 * gaussian(p.y - 0.799, 0.018) * gaussian(fx, 0.05);
-  }
-  y -= 0.017 * smooth(0.862, 0.78, y) * smooth(-0.07, 0.048, z);
-  if (y > 0.999) {
-    const l = smooth(0.999, 1.16, y);
-    x = x * (1 - 0.076 * smooth(0.12, 0.2, fx)) - 0.009 * l;
-    y += l * (-0.029 - sin(x * 21) * 0.009);
-    z += l * 0.005;
-  }
-  if (z < 0 && y < 0.94) y += 0.024 * smooth(0, -0.07, z) * smooth(0.94, 0.84, y);
-  let a = xyz(x * 0.708, (y - 0.79) * 0.795 + 0.015, z * 0.766);
-  return a.applyAxisAngle(X, -0.018).applyAxisAngle(Z, tilt).applyAxisAngle(Y, headYaw).add(hatOffset);
-}
-function smileSurface(x, y) {
-  return 0.1155 - x * x * 3.5 + (y - 0.842) * 0.36;
+const fnorm = (n) => n.applyAxisAngle(X, 0.038).applyAxisAngle(Z, tilt).applyAxisAngle(Y, headYaw);
+function face(p) {
+  return fnorm(xyz(p.x * 0.717, (p.y - 0.79) * 0.778 + 0.017, p.z * 0.766)).add(hatOffset);
 }
 
-// Curved ribbons on a shared arc. The corners lift and narrow independently.
-function smile() {
-  function band(low, high, depth, bulge, color, mat = 3, span = 1) {
-    const g = new T.PlaneGeometry(2, 2, 64, 5);
-    add(g, color, p => {
-      const u = p.x * span, t = (p.y + 1) / 2;
-      const x = 0.058 * u;
-      const center = 0.843 + u * u * 0.010 + 0.002 * u;
-      const size = Math.max(0, 1 - u * u) ** 0.81;
-      const y = center + size * mix(low, high, t);
-      const z = smileSurface(x, y) + depth + bulge * sin(PI * t) * size;
-      return face(xyz(x, y, z), true);
-    }, mat);
-  }
-  band(-0.010, 0.009, 0.0018, 0.0006, '#652822', 11);
-  band(-0.004, 0.008, 0.0032, 0.00065, '#fff4e4', 19, 0.85);
-  band(-0.014, -0.008, 0.0033, 0.0017, '#d87560');
-  band(0.007, 0.010, 0.0033, 0.0016, '#b95a47');
+// Horizontal oval sections of the head, in millimeters. Interpolate the jaw,
+// cheek and brow profiles with continuous slopes.
+const sections = [
+  [754,   1,  51,  50],
+  [758,  36,  84,  18],
+  [768,  65, 101, -22],
+  [789, 102, 109, -64],
+  [812, 118, 108, -87],
+  [846, 126, 114,-104],
+  [887, 137, 119,-116],
+  [934, 139, 119,-120],
+  [976, 138, 125,-118],
+  [1024,131, 120,-112],
+  [1060,116, 101, -93],
+  [1095, 79,  67, -66],
+  [1115,  1,   0,  -1],
+];
+function profile(y, column) {
+  let i = 0;
+  while (i < sections.length - 2 && sections[i + 1][0] < y) i++;
+  const a = sections[Math.max(0, i-1)], b = sections[i], c = sections[i+1];
+  const d = sections[Math.min(sections.length-1, i+2)];
+  const h = c[0] - b[0], t = clamp((y - b[0])/h);
+  const m = h * (c[column] - a[column])/(c[0]-a[0]);
+  const n = h * (d[column] - b[column])/(d[0]-b[0]);
+  return mix(b[column], c[column], t*t*(3-2*t)) + t*(1-t)*((1-t)*m-t*n);
 }
-const fnorm = (n) => n.applyAxisAngle(X, -0.018).applyAxisAngle(Z, tilt).applyAxisAngle(Y, headYaw);
+const bell = (x, w) => Math.exp(-((x/w)**2));
+const oval = (x, y, w, h) => bell(x,w)*bell(y,h);
+const smileLine = x => 841 + 8.4*(x/51)**2 + 2.55*x/51;
+function relief(x, y) {
+  const a = Math.abs(x), lip = y - smileLine(x);
+  // Orbital rim, cheeks, philtrum, lips and chin.
+  let z = -5.6*oval(a-62,y-933,39,20) + 6.0*oval(a-60,y-964,45,14);
+  z += 9.2*oval(a-82,y-900,36,25) - 4*oval(a-51,lip,8,8);
+  z += 2*oval(a-7,y-861,4,9);
+  z += bell(x,46) * (4.9*bell(lip-4,5.2) + 5.3*bell(lip+6,6.5) - 2.8*bell(lip+15,7));
+  z += 4.2*oval(x,y-793,45,18);
+  // One continuous bridge, rounded tip and nostril wings.
+  z += 13.5*oval(x,y-916,17,39) + 17.5*oval(x,y-886,21,17) + 5.6*oval(x,y-877,16,12);
+  z += 10*oval(a-20,y-882,9,9) - 2.7*oval(a-14,y-877,6,4);
+  return z;
+}
+function front(x, y) {
+  const t = x/profile(y,1);
+  const bend = Math.sqrt(Math.max(0,1-t*t));
+  return profile(y,2)*bend**0.79 + relief(x,y)*smooth(0,0.45,bend);
+}
+const place = (x,y,z=front(x,y)) => face(xyz(x*.001,y*.001,z*.001));
+
+// Sample the sculpt into indexed patches. Variable spacing concentrates the
+// tessellation around the center of the face and along the eyelids.
+function patch(cols, rows, id, sample) {
+  const g = new T.PlaneGeometry(2, 1, cols, rows);
+  const pos = g.attributes.position, pts = [], paints = [];
+  for (let i = 0; i < pos.count; i++) {
+    const [p, c] = sample(pos.getX(i),pos.getY(i)+0.5);
+    pos.setXYZ(i,p.x,p.y,p.z);
+    pts.push(p);
+    paints.push(typeof c === 'string' ? rgb(c) : c);
+  }
+  g.computeVertexNormals();
+  pushGeo(g,pts,i=>xyz().fromBufferAttribute(g.attributes.normal,i),i=>paints[i],id);
+}
+
+function sculpt() {
+  patch(100, 91, 3, (u,v) => {
+    const y = 754 + 361*v + 7*sin(2*PI*v);
+    const angle = u*PI*(0.49 + 0.51*u*u);
+    const x = profile(y,1)*sin(angle), a = Math.abs(x);
+    const z = cos(angle) >= 0 ? front(x,y) : -cos(angle)*profile(y,3);
+    const c = rgb('#de966e');
+    if (z > 0) {
+      const lip = y - smileLine(x);
+      c.lerp(rgb('#ef765b'),0.31*oval(a-86,y-893,34,25));
+      c.lerp(rgb('#c95243'),0.26*oval(x,y-885,25,13));
+      c.lerp(rgb('#763e32'),0.76*oval(a-15,y-876,6.0,3.2));
+      c.lerp(rgb('#a54f42'),0.45*oval(a-60,y-938,40,18));
+      c.lerp(rgb('#b56250'),0.51*oval(a-52,lip,7,9));
+      c.lerp(rgb('#b45242'),0.83*bell(lip-3,5.5)*bell(x,46));
+      c.lerp(rgb('#d26053'),0.88*bell(lip+5,7)*bell(x,41));
+      c.lerp(rgb('#7b645c'),0.23*smooth(845,798,y));
+    }
+    return [place(x,y,z),c];
+  });
+}
+function expression() {
+  patch(48,4,11,(u,v)=>{
+    const x = u*51, y = smileLine(x)+1.0*bell(x,5)+(v-0.5)*3.5*(1-u*u)**0.56;
+    return [place(x,y,front(x,y)+0.82),rgb('#652a23').lerp(rgb('#ac5344'),u**6)];
+  });
+}
+function eyes(s) {
+  const cx = 60*s, cy = 933;
+  const lids = x => {
+    const t = (x-cx)*s/30, f = Math.max(0,1-t*t)**0.68;
+    return [cy+1.75*t-9*f,cy+1.75*t+11.6*f];
+  };
+  const cornea = (x,y) => {
+    const [lo,hi] = lids(x);
+    return front(x,y)+0.8+0.042*(hi-y)*(y-lo);
+  };
+  patch(32,10,17,(u,v)=>{
+    const x = cx+30*u, y = mix(...lids(x),v);
+    const c = rgb('#fff5e6').lerp(rgb('#ad877d'),0.67*u**4+0.58*v**6);
+    return [place(x,y,cornea(x,y)),c];
+  });
+  // Both irises use the same gaze direction. Clip them to the eyelid arcs.
+  const px = cx-1.1, py = cy+1.9, r = 13.2;
+  patch(32,16,12,(u,v)=>{
+    const x = px+u*r, h = r*Math.sqrt(Math.max(0,1-u*u));
+    const [lo,hi] = lids(x);
+    const y = mix(Math.max(lo,py-h),Math.min(hi,py+h),v);
+    const d = Math.hypot(x-px,y-py)/r;
+    const iris = rgb('#321b12').lerp(rgb('#724025'),smooth(3,-12,y-py));
+    iris.lerp(rgb('#201614'),smooth(0.75,0.96,d));
+    iris.lerp(rgb('#100d0f'),smooth(0.66,0.54,d));
+    return [place(x,y,cornea(x,y)+0.48),iris];
+  });
+  for (const [dx,dy,size] of [[-4.1,4.0,3.25],[4,-4,1.15]]) {
+    const x = px+dx, y = py+dy;
+    ball([x*.001,y*.001,(cornea(x,y)+1.1)*.001],[size*.001,size*.00092,.0012],'#fff9e9',62,face);
+  }
+  for (const upper of [false,true]) {
+    patch(32,5,3,(u,v)=>{
+      const x = cx+30*u, [lo,hi] = lids(x);
+      const f = Math.max(0,1-u*u)**0.56;
+      const y = upper ? hi + 8*f*v : lo - 6*f*(1-v);
+      const z = front(x,y)+0.45+f*(2.2*sin(PI*v)+1.2*(upper ? 1-v : v));
+      const c = rgb('#df9875').lerp(rgb('#ae6350'),upper ? 0.6*(1-v) : 0.25*v);
+      return [place(x,y,z),c];
+    });
+  }
+  patch(32,2,15,(u,v)=>{
+    const x = cx+30*u, hi = lids(x)[1];
+    const y = hi+(v-.44)*(3.1+1.4*s*u)*(1-u*u)**0.5;
+    return [place(x,y,front(x,y)+3.1),'#4a2820'];
+  });
+  patch(36,5,14,(u,v)=>{
+    const t = (u*s+1)/2, x = s*(25+79*t);
+    const arc = 959.5 + 5.7*sin(PI*t) - 6*t*t + (s>0 ? 1.7 : 0);
+    const thickness = (13.7-3.7*t)*smooth(0,0.095,t)**0.35*smooth(1,0.64,t)**0.53;
+    const y = arc + thickness*(v-0.5);
+    const c = rgb('#40261d').lerp(rgb('#81503a'),0.32*v+0.24*t);
+    return [place(x,y,front(x,y)+0.85+1.55*sin(PI*v)),c];
+  });
+}
 function head(glasses = false) {
+  sculpt();
+  expression();
+  eyes(-1);
+  eyes(1);
   for (const { m, mat, geo } of meshes) {
-    if (mat < 1 || mat > 18 || mat === 11 || mat <= 2) continue;
-    const isHair = mat >= 4 && mat <= 10;
-    const brow = [1, 2, 14].includes(mat);
-    const skin = (c, p) => {
-      if (isHair) return c.multiply(xyzColor(4.9, 3.4, 2.2));
-      if (brow) return c.multiply(xyzColor(1.48, 1.1, 0.93));
-      if (mat === 3 || mat === 16) {
-        const blush =
-          Math.exp(-(((p.y - 0.899) / 0.028) ** 2 + ((Math.abs(p.x) - 0.097) / 0.031) ** 2)) *
-          smooth(0.02, 0.09, p.z);
-        c.multiply(xyzColor(1.2, 1.36, 1.59)).lerp(rgb('#ee9074'), 0.24 * blush);
-      }
-      return c;
-    };
+    if (mat === 16) {
+      native(m,mat,geo,p=>{
+        p.y += 0.006;
+        p.x *= 0.957;
+        return face(p);
+      },'#dc906f',fnorm);
+      continue;
+    }
+    if (mat < 4 || mat > 10) continue;
     function hair(p) {
       const t = smooth(-0.006, -0.04, p.z) * smooth(0.924, 0.805, p.y);
       const wave = sin(p.x * 78 + p.y * 28) * 0.014;
@@ -243,47 +338,34 @@ function head(glasses = false) {
       p.x *= 1 - 0.037 * side;
       p.y += side * (0.002 + 0.004 * sin(p.x * 53 + p.z * 39));
       p.z += side * (0.007 * sin(p.y * 66 + p.x * 41));
+      const height = smooth(0.997,1.168,p.y);
+      p.y -= height * (0.017 + 0.01*sin(p.x*26));
+      p.x -= 0.009*height;
+      p.x *= 1 - 0.087 * smooth(0.122,0.183,Math.abs(p.x));
+      p.y -= 0.017*fringe;
+      p.y -= 0.004*smooth(0.12,0.177,Math.abs(p.x))*smooth(1.02,1.09,p.y);
       return face(p);
     }
-    native(m, mat, geo, isHair ? hair : (mat === 12 || mat === 13) ? (p) => {
-      const center = xyz(Math.sign(p.x) * 0.064 - 0.0015, 0.933, 0.075);
-      p.sub(center).applyAxisAngle(Y, Math.sign(p.x) * 0.092).add(center);
-      p.z += 0.00055;
-      return face(p);
-    } : mat === 16 ? (p) => {
-      p.y += 0.009;
-      return face(p);
-    } : brow && mat === 14 ? (p) => {
-      const f = Math.abs(p.x);
-      p.y = 0.984 + (p.y - 1.004) * 0.72 + 0.0115 * smooth(0.042, 0.108, f);
-      p.z += 0.0005;
-      return face(p);
-    } : face, skin, fnorm);
+    native(m,mat,geo,hair,c=>c.multiply(xyzColor(5.8,3.75,2.2)).lerp(rgb('#4f3323'),0.13),fnorm);
   }
-  for (const s of [-1, 1]) {
-    const x = s * 0.0596 - 0.001;
-    ball([x - 0.006, 0.941, 0.1178], [0.0049, 0.0069, 0.0024], '#fff6db', 62, face);
-    ball([x + 0.005, 0.927, 0.1165], [0.0018, 0.0022, 0.0013], '#fff3e3', 62, face);
-  }
-  smile();
   // Blend the part into a continuous crown.
   ball([0, 0.909, -0.055], [0.142, 0.103, 0.082], '#2d1d17', 4, face);
-  ball([0, 1.09, 0.004], [0.127, 0.049, 0.102], '#322118', 4, face);
+  ball([0, 1.066, 0.004], [0.127, 0.048, 0.102], '#322118', 4, face);
   for (const s of [-1, 1]) {
-    ball([s * 0.109, 1.048, 0.049], [0.056, 0.069, 0.048], '#362318', 4, face);
+    ball([s * 0.109, 1.037, 0.049], [0.054, 0.062, 0.049], '#362318', 4, face);
   }
   for (const s of [-1, 1]) {
     // Soft arcs connect the front sweep to the hair above each ear.
-    const lock = [[0.06,1.088,0.107], [0.116,1.06,0.095], [0.143,1.026,0.07],
+    const lock = [[0.06,1.055,0.074], [0.109,1.049,0.079], [0.134,1.022,0.073],
       [0.156,0.973,0.038], [0.15,0.939,0.027], [0.144,0.901,0.039]];
     for (let j = 0; j < 4; j++) {
       const curve = new T.CatmullRomCurve3(lock.map(([x,y,z],i) =>
-        xyz(s*(x+0.005 * j), y + 0.008 * j, z-0.011 * j-0.008*sin(i*1.5+j))));
+        xyz(s*(x+0.003 * j), y + 0.004 * j, z-0.011 * j-0.008*sin(i*1.5+j))));
       const tube = new T.TubeGeometry(curve, 24, 1, 10);
       let k = 0;
       add(tube, ['#422b1d','#392318','#4f3423','#45291a'][j], p => {
         const t = Math.floor(k++ / 11) / 24;
-        return face(p.sub(curve.getPointAt(t)).multiplyScalar(0.021 * (1 - t ** 2.7)).add(curve.getPointAt(t)));
+        return face(p.sub(curve.getPointAt(t)).multiplyScalar(0.018 * (1 - t ** 2.7) * (0.3 + 0.7*smooth(0,0.32,t))).add(curve.getPointAt(t)));
       }, 5);
     }
   }
@@ -293,7 +375,7 @@ function xyzColor(r, g, b) {
   return new T.Color().setRGB(r, g, b);
 }
 function addGlasses() {
-  const frame = (p) => fnorm(xyz(p.x * 0.719, (p.y - 0.79) * 0.795 + 0.012, p.z * 0.775)).add(hatOffset);
+  const frame = (p) => fnorm(xyz(p.x * 0.719, (p.y - 0.79) * 0.778 + 0.017, p.z * 0.775)).add(hatOffset);
   const shell = '#392820',
     brass = '#dca758';
   for (const s of [-1, 1]) {
@@ -565,7 +647,8 @@ function jacket(base = '#262b30', rib = '#171b20', seam = '#3f4548') {
   loft(
     [
       [0.755, 0, 0, 0.052, 0.048],
-      [0.843, 0, 0, 0.044, 0.04],
+      [0.832, -0.005, 0, 0.043, 0.04],
+      [0.863, -0.008, 0, 0.041, 0.039],
     ],
     '#da9874',
     3,
@@ -846,7 +929,7 @@ function details() {
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { gzipSync } from 'node:zlib';
 await MeshoptSimplifier.ready;
-const prefix = join(root, 'public/assets/portrait-v4');
+const prefix = join(root, 'public/assets/portrait-v5');
 function save(file, data) {
   fs.mkdirSync(prefix, { recursive: true });
   fs.writeFileSync(join(prefix, file), data);
@@ -914,10 +997,30 @@ function compact(baseCount, baseOcclusion) {
   save('model.bin', gzipSync(data, { level: 9 }));
 }
 
+// Keep a close-up of each look for checking the small features independently
+// of the page's responsive sizing. The homepage never requests this file.
+const portraits = [];
+async function proof(i) {
+  const input = await sheet(i,4)
+    .extract({ left: 284, top: 0, width: 936, height: 1172 })
+    .resize(400).png().toBuffer();
+  portraits.push({input,left: portraits.length * 400, top:0});
+}
 async function portrait(name) {
   writeMesh();
   // A separate high-sample opening image, plus one optional turntable for non-GL browsers.
-  exec([216, 4, 0.05, 752, 881, 0]);
+  exec([216, 4, 0.05, 752, 881, 0, 14]);
+  if (name === 'portrait') {
+    await proof(0);
+    await proof(14);
+  } else {
+    await proof(0);
+    const strip = await sharp({
+      create: {width:1200, height:502, channels:3, background:'#f8f7f2'},
+    }).composite(portraits).jpeg({quality:94, mozjpeg:true}).toBuffer();
+    save('close-up.jpg', strip);
+  }
+  fs.unlinkSync('view14.rgba');
   for (const size of [1, 2]) {
     const buffer = await sheet(0, 4)
       .resize(384 * size, 928 * size)

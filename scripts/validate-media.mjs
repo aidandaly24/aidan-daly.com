@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 
-const dir = 'public/assets/portrait-v4/';
+const dir = 'public/assets/portrait-v5/';
 for (const look of ['portrait', 'glasses']) {
   for (const [suffix, width, height, limit] of [
     ['.webp', 1024, 1024, 50000],
@@ -32,7 +32,7 @@ for (let i = 12 + count * 14; i < model.length; i += 2) {
   vertex = (vertex + model.readUInt16LE(i)) & 65535;
   assert.ok(vertex < count, 'Mesh index outside vertex buffer');
 }
-for (const file of ['aidan-daly-studio-v4.jpg', 'studio-touch.png']) {
+for (const file of ['aidan-daly-studio-v5.jpg', 'studio-touch.png', 'portrait-v5/close-up.jpg']) {
   assert.ok((await stat('public/assets/' + file)).size > 0);
 }
 console.log('Validated the mesh, both portrait sizes, fallback sheets and share images.');
