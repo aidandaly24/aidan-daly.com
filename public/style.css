@@ -75,7 +75,7 @@ h1 svg { display: block; height: 100%; }
 }
 .stage[role] { pointer-events: auto; touch-action: pan-y; cursor: grab; }
 .stage:active { cursor: grabbing; }
-.stage img, .stage canvas, .floor, .orbit { position: absolute; pointer-events: none; }
+.stage img, .stage canvas, .floor { position: absolute; pointer-events: none; }
 .stage img { width: 100%; height: 100%; }
 .stage canvas { left: 31.25%; top: 6.25%; width: 37.5%; height: 90.625%; }
 .floor {
@@ -87,9 +87,8 @@ h1 svg { display: block; height: 100%; }
     radial-gradient(ellipse 13% 5% at 40% 51%, #442411a6, transparent),
     radial-gradient(ellipse 13% 5% at 60% 51%, #442411a6, transparent),
     radial-gradient(ellipse 25% 14%, #573c294d, transparent),
-    radial-gradient(ellipse 50% 50%, #68574740, transparent);
+    radial-gradient(ellipse 48% 44%, #68574733, transparent);
 }
-.orbit { width: 57%; left: 21.5%; top: 88.7%; color: var(--accent); transition: color .3s; }
 a { gap: 9px; text-decoration: none; color: inherit; min-height: 44px; font-weight: 600; }
 button {
   color: inherit;

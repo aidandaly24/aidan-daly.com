@@ -51,7 +51,6 @@ const ctx = canvas.getContext('2d');
 const glasses = $('#glasses');
 const spin = $('#spin');
 const status = $('[role="status"]');
-const marker = $('#marker');
 const floor = $('.floor');
 const wrap = degrees => ((degrees % 360) + 360) % 360;
 const base = '/assets/portrait-v2/';
@@ -87,8 +86,6 @@ function tile(sheet, frame, columns, width, height, alpha = 1) {
 function draw(sheet, degrees) {
   angle = wrap(degrees);
   const rad = angle * Math.PI / 180;
-  marker.setAttribute('cx', 180 + 177 * Math.sin(rad));
-  marker.setAttribute('cy', 30 + 26 * Math.cos(rad));
   floor.style.transform = 'scaleX(' + (.58 + .42 * Math.abs(Math.cos(rad))) + ')';
   const facing = angle < .01 || angle > 359.99;
   const value = Math.round(angle) % 360;
