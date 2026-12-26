@@ -59,8 +59,8 @@ h1 {
   transition: color .3s;
 }
 h1 svg { display: block; height: 100%; }
-.coming { width: calc(52.75% - min(10cqh, 6.1cqw)); }
-.soon { width: calc(47.25% - min(10cqh, 6.1cqw)); }
+.coming { width: calc(52.75% - min(12.6cqh, 8.2cqw)); }
+.soon { width: calc(47.25% - min(12.6cqh, 8.2cqw)); }
 .stage {
   position: absolute;
   left: 52.75%;
@@ -82,10 +82,10 @@ h1 svg { display: block; height: 100%; }
   width: 76%;
   left: 12%;
   height: 11%;
-  top: 87.8%;
+  top: 86.95%;
   background:
-    radial-gradient(ellipse 13% 5% at 40% 51%, #442411a6, transparent),
-    radial-gradient(ellipse 13% 5% at 60% 51%, #442411a6, transparent),
+    radial-gradient(ellipse 13% 6% at 40% 50%, #442411ad, transparent),
+    radial-gradient(ellipse 13% 6% at 59% 51%, #442411ad, transparent),
     radial-gradient(ellipse 25% 14%, #573c294d, transparent),
     radial-gradient(ellipse 48% 44%, #68574733, transparent);
 }

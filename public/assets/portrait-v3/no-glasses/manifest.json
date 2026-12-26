@@ -1,0 +1,124 @@
+{
+  "type": "rendered-turntable",
+  "sourceSize": 1024,
+  "frames": 144,
+  "crop": [
+    0.3125,
+    0.0625,
+    0.375,
+    0.90625
+  ],
+  "hd": {
+    "framesPerPage": 12,
+    "pages": [
+      {
+        "url": "hd-00.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 277374,
+        "start": 0,
+        "frames": 12
+      },
+      {
+        "url": "hd-01.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 281352,
+        "start": 12,
+        "frames": 12
+      },
+      {
+        "url": "hd-02.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 231720,
+        "start": 24,
+        "frames": 12
+      },
+      {
+        "url": "hd-03.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 190572,
+        "start": 36,
+        "frames": 12
+      },
+      {
+        "url": "hd-04.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 186196,
+        "start": 48,
+        "frames": 12
+      },
+      {
+        "url": "hd-05.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 219352,
+        "start": 60,
+        "frames": 12
+      },
+      {
+        "url": "hd-06.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 232542,
+        "start": 72,
+        "frames": 12
+      },
+      {
+        "url": "hd-07.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 241886,
+        "start": 84,
+        "frames": 12
+      },
+      {
+        "url": "hd-08.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 203236,
+        "start": 96,
+        "frames": 12
+      },
+      {
+        "url": "hd-09.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 187140,
+        "start": 108,
+        "frames": 12
+      },
+      {
+        "url": "hd-10.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 222082,
+        "start": 120,
+        "frames": 12
+      },
+      {
+        "url": "hd-11.webp",
+        "columns": 4,
+        "tileWidth": 384,
+        "tileHeight": 928,
+        "bytes": 267990,
+        "start": 132,
+        "frames": 12
+      }
+    ]
+  }
+}

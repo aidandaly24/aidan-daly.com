@@ -53,7 +53,7 @@ const spin = $('#spin');
 const status = $('[role="status"]');
 const floor = $('.floor');
 const wrap = degrees => ((degrees % 360) + 360) % 360;
-const base = '/assets/portrait-v2/';
+const base = '/assets/portrait-v3/';
 const images = new Map();
 let variant = 'no-glasses';
 let angle = 0;
@@ -92,7 +92,7 @@ function draw(sheet, degrees) {
   stage.setAttribute('aria-valuenow', value);
   stage.setAttribute('aria-valuetext', value === 0 ? 'Facing forward' : value + ' degrees');
   if (!facing) {
-    const frame = wrap(-angle) / 5;
+    const frame = angle / 5;
     const first = Math.floor(frame);
     const mix = frame - first;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -112,7 +112,7 @@ function draw(sheet, degrees) {
 function settle() {
   if (canvas.hidden || navigator.connection?.saveData) return;
   const ticket = revision;
-  const frame = Math.round(wrap(-angle) / 2.5) % 144;
+  const frame = Math.round(angle / 2.5) % 144;
   hdTimer = setTimeout(async () => {
     const hd = new Image();
     hd.src = base + variant + '/hd-' + String(Math.floor(frame / 12)).padStart(2, '0') + '.webp';

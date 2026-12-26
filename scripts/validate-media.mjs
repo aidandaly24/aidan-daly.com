@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 for (const look of ['no-glasses', 'glasses-hd']) {
-  const dir = 'public/assets/portrait-v2/' + look + '/';
+  const dir = 'public/assets/portrait-v3/' + look + '/';
   const manifest = JSON.parse(await readFile(dir + 'manifest.json', 'utf8'));
   assert.equal(manifest.type, 'rendered-turntable');
   assert.deepEqual(manifest.crop, [0.3125, 0.0625, 0.375, 0.90625]);
@@ -26,7 +26,7 @@ for (const look of ['no-glasses', 'glasses-hd']) {
     assert.equal(data.readUIntLE(27, 3) + 1, height);
   }
 }
-for (const file of ['aidan-daly-studio.jpg', 'studio-touch.png']) {
+for (const file of ['aidan-daly-studio-v3.jpg', 'studio-touch.png']) {
   assert.ok((await stat('public/assets/' + file)).size > 0);
 }
 console.log('Validated portrait and preview assets.');
