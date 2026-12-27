@@ -18,7 +18,7 @@ void main(){
   gl_Position = vec4((p.xy-crop.xy)*crop.zw, -p.z, 1.);
   nrm = camera * normal;
   id = int(material);
-  base = (id==12 || id==5 || id==4 || id==63) ? paint.rgb : paint.rgb * paint.rgb;
+  base = (id==12 || id==5 || id==4 || id==60 || id==63) ? paint.rgb : paint.rgb * paint.rgb;
   occlusion = paint.a;
   tangent = vec3(0.);
   if(id==5 || id==4){
@@ -38,6 +38,25 @@ float grain(vec2 p){
   vec3 q = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
   q+=dot(q,q.yzx+33.33);
   return fract((q.x+q.y)*q.z);
+}
+float cloud(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.-2.*f);
+  return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),
+             mix(grain(i+vec2(0,1)),grain(i+vec2(1,1)),f.x),f.y);
+}
+// Amber inclusions continue around the bevels and down the arms.
+vec3 tortoise(vec3 coord){
+  vec3 p = coord*vec3(330.,100.,240.) - vec3(165.,50.,200.);
+  vec2 q = vec2(p.x-.22*p.y+.58*p.z,p.y+.23*p.x+.19*p.z);
+  q = q/vec2(18.,14.) + vec2(13.7,51.2);
+  q += .32*vec2(cloud(q*2.6),cloud(q*2.+63.));
+  float stain = .64*cloud(q)+.27*cloud(q*2.25+76.)+.09*cloud(q*5.4);
+  stain -= .052 + .19*smoothstep(10.,39.,-p.z);
+  stain += .062*smoothstep(10.,39.,-p.y);
+  stain -= .13*exp(-sq(p.x/12.));
+  vec3 shell = mix(vec3(.011,.005,.007),vec3(.094,.016,.006),smoothstep(.37,.636,stain));
+  return mix(shell,vec3(.67,.174,.008),smoothstep(.57,.773,stain));
 }
 float freckles(vec3 p) {
   vec2 uv = (p.xy + vec2(.013,-.951)) * vec2(1347.,1290.);
@@ -133,14 +152,20 @@ void main(){
   }
   if(id==63){
     float stripe = base.r+.53*base.g;
-    float reflection = .071*smoothstep(.6,.94,base.g)
-      + .055*exp(-sq(stripe-1.17)*59.) + .094*smoothstep(.91,.99,base.b);
+    float reflection = .078*smoothstep(.6,.94,base.g)
+      + .061*exp(-sq(stripe-1.17)*59.) + .17*smoothstep(.91,.99,base.b);
     result=vec4(.82,.90,1.,reflection*(.41+.42*(1.-n.z)+1.1*fresnel));
     return;
   }
-  if(id==60||id==61){
-    strength = id==60 ? .32 : .46;
-    if(id==60)color*=vec3(1.31,1.23,1.22);
+  if(id==60){
+    vec3 acetate = tortoise(base);
+    color = acetate * (.42 + .7*lum + .52*rim) * (.48+.52*ao);
+    strength = .46;
+    gloss = pow(sat(dot(halfv,n)),86.);
+    extra = .053*pow(sat(n.y),6.) + .009*sat(n.y+.16);
+  }
+  if(id==61){
+    strength = .46;
     gloss = pow(sat(dot(halfv,n)),39.);
     extra=.08*pow(sat(n.y),5.);
   }

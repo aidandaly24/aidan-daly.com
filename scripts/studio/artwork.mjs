@@ -115,7 +115,7 @@ export async function renderArtwork({ root, prefix, model, draft }) {
         create: { width: 2592, height: 6264, channels: 4, background: '#00000000' },
       })
         .composite(frames)
-        .webp({ quality: 80, alphaQuality: 75, effort: 4 })
+        .webp({ quality: glasses ? 78 : 80, alphaQuality: 75, effort: 4 })
         .toBuffer();
       save(look + '-turn.webp', sheet);
     }

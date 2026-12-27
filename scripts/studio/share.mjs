@@ -10,7 +10,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2 });
   await page.route('**/*', (route) => {
     const { pathname } = new URL(route.request().url());
-    if (pathname === '/' || pathname === '/style.css' || pathname.startsWith('/assets/portrait-v8/')) {
+    if (pathname === '/' || pathname === '/style.css' || pathname.startsWith('/assets/portrait-v9/')) {
       return route.fulfill({ path: join(root, pathname === '/' ? 'index.html' : pathname) });
     }
     return route.abort();

@@ -27,9 +27,9 @@ function render() {
     image.hidden = true;
   } else {
     const frame = degrees === 35 ? 35 : wrap(Math.round(angle / 10) * 10);
-    const src = '/assets/portrait-v8/frames/' + (wearing ? 'glasses-' : 'face-') + frame + '.webp';
+    const src = '/assets/portrait-v9/frames/' + (wearing ? 'glasses-' : 'face-') + frame + '.webp';
     if (image.getAttribute('src') !== src) image.src = src;
-    image.alt = wearing ? 'Aidan wearing tortoiseshell glasses' : 'Aidan without glasses';
+    image.alt = wearing ? 'Aidan in Rye Tortoise Percey glasses' : 'Aidan without glasses';
     canvas.hidden = true;
     image.hidden = false;
   }
@@ -40,8 +40,8 @@ function set(degrees) {
 }
 function start() {
   if (promise || !window.WebGL2RenderingContext || !window.DecompressionStream) return;
-  promise = import('/turn.js?v=8')
-    .then(({ renderer }) => renderer(canvas, '/assets/portrait-v8/model.bin', { closeUp: true }))
+  promise = import('/turn.js?v=9')
+    .then(({ renderer }) => renderer(canvas, '/assets/portrait-v9/model.bin', { closeUp: true }))
     .then((fn) => {
       draw = fn;
       set(angle);
@@ -95,11 +95,13 @@ head.addEventListener('keydown', (e) => {
   start();
   set(angle + command);
 });
-glassesButton.addEventListener('click', () => {
-  wearing = !wearing;
-  glassesButton.setAttribute('aria-pressed', wearing);
-  set(angle);
-});
+function showGlasses(on) {
+  wearing = on;
+  glassesButton.setAttribute('aria-pressed', String(on));
+  render();
+}
+glassesButton.addEventListener('click', () => showGlasses(!wearing));
+window.addEventListener('hashchange', () => showGlasses(location.hash === '#glasses'));
 for (const button of views) button.addEventListener('click', () => jump(Number(button.dataset.angle)));
 canvas.addEventListener('webglcontextlost', () => {
   draw = null;
@@ -107,6 +109,7 @@ canvas.addEventListener('webglcontextlost', () => {
 });
 window.addEventListener('resize', () => set(angle));
 reduced.addEventListener('change', () => cancelAnimationFrame(raf));
+if (location.hash === '#glasses') showGlasses(true);
 if (!navigator.connection?.saveData) start();
 document.querySelector('#hint').hidden = false;
 document.querySelector('section').hidden = false;

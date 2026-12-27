@@ -50,12 +50,12 @@ const poster = $('#portrait');
 let canvas = $('.stage canvas');
 const glasses = $('#glasses');
 const bareDescription = poster.alt;
-const glassesDescription = 'A smiling 3D portrait of Aidan wearing tortoiseshell glasses, a dark AD jacket, jeans and sneakers.';
+const glassesDescription = 'A smiling 3D portrait of Aidan wearing Rye Tortoise Percey glasses, a dark AD jacket, jeans and sneakers.';
 const spin = $('#spin');
 const status = $('[role="status"]');
 const floor = $('.floor');
 const wrap = degrees => ((degrees % 360) + 360) % 360;
-const base = '/assets/portrait-v8/';
+const base = '/assets/portrait-v9/';
 let variant = 'portrait';
 let angle = 0;
 let drag = null;
@@ -111,7 +111,7 @@ function replaceCanvas() {
 async function start() {
   if (!window.WebGL2RenderingContext || !window.DecompressionStream) return null;
   try {
-    const { renderer } = await import('./turn.js?v=8');
+    const { renderer } = await import('./turn.js?v=9');
     const render = await renderer(canvas, base + 'model.bin');
     canvas.addEventListener('webglcontextlost', () => {
       engine = Promise.resolve(null);

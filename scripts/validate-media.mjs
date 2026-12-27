@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 
-const dir = 'public/assets/portrait-v8/';
+const dir = 'public/assets/portrait-v9/';
 for (const look of ['portrait', 'glasses']) {
   for (const [suffix, width, height, limit] of [
     ['.webp', 1024, 1024, 50000],
@@ -46,12 +46,12 @@ for (let i = start; i < model.length; i += 2) {
     assert.ok(material !== 60 && material !== 63, 'Unexpected frames on the bare face');
   } else {
     if (material === 63) lenses = true;
-    assert.ok(lenses ? material === 63 : material === 60 || material === 61,
-      'The optional geometry should draw the rims and pins before the lenses');
+    assert.ok(lenses ? material === 63 : material === 60,
+      'Draw the acetate frame and temples before the clear lenses');
   }
 }
 assert.ok(lenses, 'Missing lenses');
-for (const file of ['aidan-daly-studio-v8.jpg', 'studio-touch.png', 'portrait-v8/close-up.jpg']) {
+for (const file of ['aidan-daly-studio-v8.jpg', 'studio-touch.png', 'portrait-v9/close-up.jpg']) {
   assert.ok((await stat('public/assets/' + file)).size > 0);
 }
 console.log('Validated the mesh, both portrait sizes, fallback sheets and share images.');

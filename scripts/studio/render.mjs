@@ -657,7 +657,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { gzipSync } from 'node:zlib';
 await MeshoptSimplifier.ready;
 const draft = process.argv.includes('--draft');
-const prefix = draft ? join(root, '.openai') : join(root, 'public/assets/portrait-v8');
+const prefix = draft ? join(root, '.openai') : join(root, 'public/assets/portrait-v9');
 fs.mkdirSync(prefix, { recursive: true });
 function compact(baseCount, baseOcclusion) {
   const total = vertices.length / 10;

@@ -713,134 +713,166 @@ function hair(patch) {
   );
 }
 
+// Percey Medium. Draw the outline and the lens openings separately in frame
+// millimetres, then scale the whole front to the character's wider head.
 export function buildGlasses(emit) {
   const patch = painter(emit);
-  const signedPow = (x, k) => Math.sign(x) * abs(x) ** k;
-  function shape(a) {
-    const c = signedPow(cos(a), 0.81),
-      s = signedPow(sin(a), 0.78);
-    const x = 64.5 + 51 * c * (1 + 0.039 * s) + 0.8 * s;
-    const y = 922.5 + 37.5 * s + 1.6 * c;
-    return [x, y, glassDepth(x, y)];
-  }
-  function glassDepth(x, y) {
-    return 141 - 0.00216 * x * x + 0.048 * (y - 925);
-  }
-  const acetate = (y, f) =>
-    color('#251b1a').lerp(
-      color('#a45e32'),
-      clamp(
-        0.026 + 0.27 * smooth(951, 887, y) + 0.185 * sin(f * 38) * sin(f * 13 + 2) + 0.078 * cos(f * 64 - 1),
-      ),
-    );
+  const outline = new T.Path();
+  outline.moveTo(0, 15.5);
+  outline.bezierCurveTo(5.3, 15.5, 7.0, 13.2, 9.7, 14.7);
+  outline.bezierCurveTo(15.3, 18.0, 22.1, 21.5, 35.6, 21.5);
+  outline.bezierCurveTo(48.3, 21.5, 55.7, 19.15, 64.7, 17.85);
+  outline.quadraticCurveTo(66, 17.6, 66, 16.35);
+  outline.lineTo(65.85, 10.8);
+  outline.quadraticCurveTo(65.82, 9.5, 64.65, 8.9);
+  outline.bezierCurveTo(61.6, 7.15, 60.8, 3.55, 59.65, -1.35);
+  outline.bezierCurveTo(56.25, -15.65, 46.85, -22.4, 33.6, -22.4);
+  outline.bezierCurveTo(18.95, -22.4, 11.25, -14.9, 7.25, -0.1);
+  outline.bezierCurveTo(6.2, 3.9, 7.45, 4.3, 7.45, 6.45);
+  outline.bezierCurveTo(7.45, 9.6, 3.55, 10.65, 0, 10.65);
 
-  // A subtly curved acetate rim, wider along the brow and lighter below.
-  // The bevels catch the studio key. No perfectly circular wire tubes.
-  for (const side of [-1, 1]) {
-    patch(
-      12,
-      80,
-      60,
-      (u, v) => {
-        const a = 2 * PI * v * side,
-          [x, y, z] = shape(a);
-        const [x1, y1] = shape(a + 0.001),
-          [x2, y2] = shape(a - 0.001);
-        const len = hypot(x1 - x2, y1 - y2);
-        const width = 1.89 + 1.37 * smooth(917, 956, y) + 1.0 * bell(x - 114, 7) * bell(y - 941, 15);
-        const offset = signedPow(cos(PI * u), 0.54) * width;
-        return [
-          side * (x + (offset * (y1 - y2)) / len),
-          y - (offset * (x1 - x2)) / len,
-          z + 3.4 * signedPow(sin(PI * u), 0.54),
-          acetate(y, a),
-        ];
-      },
-      true,
-    );
-  }
+  const opening = new T.Path();
+  opening.moveTo(10, 3.85);
+  opening.bezierCurveTo(10, 15.05, 17.65, 19.1, 34.95, 19.1);
+  opening.bezierCurveTo(50.55, 19.1, 58, 15.55, 58, 5.35);
+  opening.bezierCurveTo(58, -10.0, 49.2, -20.65, 33.75, -20.65);
+  opening.bezierCurveTo(18.75, -20.65, 10, -12.0, 10, 3.85);
 
-  function band(path, side, id, shade, n, axis) {
-    patch(
-      10,
-      n,
-      id,
-      (u, v) => {
-        const [x, y, z, w, d] = sweep(path, v);
-        const dir = vec(...sweep(path, v + 0.001))
-          .sub(vec(...sweep(path, v - 0.001)))
-          .normalize();
-        const axis2 = dir.clone().cross(axis).normalize();
-        const axis1 = axis2.clone().cross(dir);
-        const p = vec(x, y, z)
-          .addScaledVector(axis1, w * signedPow(cos(PI * u), 0.64))
-          .addScaledVector(axis2, d * signedPow(sin(PI * u), 0.64));
-        return [p.x * side, p.y, p.z, shade];
-      },
-      true,
-    );
-  }
-  band(
-    [
-      [-14, 930, 139, 3.4, 3.3],
-      [-10, 934, 141, 2.6, 3.2],
-      [0, 936, 142, 2.1, 3.1],
-      [10, 934, 141, 2.6, 3.2],
-      [14, 930, 139, 3.4, 3.3],
-    ],
-    1,
-    60,
-    '#603d2a',
-    20,
-    vec(0, 1, 0),
+  const scaleX = 2.15,
+    scaleY = 1.99,
+    centerY = 920.3;
+  // The stylized eyes are wider than the wearer's. Move each lens slightly
+  // towards the nose, preserving the width and profile of each opening.
+  const widthAt = (x) => scaleX * x - 4.85 * Math.tanh(x / 6.3);
+  const depth = (x, y) => 136.9 - 0.00147 * x * x + 0.148 * (y - 925);
+  const mirror = (p) => new T.Vector2(-p.x, p.y);
+  const half = outline.getPoints(10);
+  const outer = half.concat(half.slice(1, -1).reverse().map(mirror));
+  const lens = opening.getPoints(19).slice(0, -1);
+  const loops = [outer, lens.map(mirror), lens.slice().reverse()];
+  // Encode local coordinates in the paint channels so the amber flecks
+  // stay attached to the acetate through the full turn.
+  const acetate = (x, y, z) =>
+    new T.Color(((x + 165) / 330) ** 2, ((y - 870) / 100) ** 2, ((z + 80) / 240) ** 2);
+
+  // A single piece of polished acetate around two cutouts. Bevels roll the
+  // highlights continuously around the keyhole bridge and squared end pieces.
+  const points = [],
+    normals = [],
+    colors = [],
+    faces = [];
+  const sections = [
+    [1.08, 4.25, 0],
+    [0.46, 4.06, 0.54],
+    [0.12, 3.66, 1.08],
+    [0, 3.03, PI / 2],
+    [0, -3.03, PI / 2],
+    [0.12, -3.66, PI - 1.08],
+    [0.46, -4.06, PI - 0.54],
+    [1.08, -4.25, PI],
+  ];
+  const contours = loops.map((loop) =>
+    loop.map((p, i) => {
+      const prev = loop[(i + loop.length - 1) % loop.length],
+        next = loop[(i + 1) % loop.length];
+      const t = p.clone().sub(prev).normalize().add(next.clone().sub(p).normalize()).normalize();
+      const nx = -t.y,
+        ny = t.x;
+      for (const [inset, d, angle] of sections) {
+        const x = widthAt(p.x) - inset * nx,
+          y = centerY + scaleY * p.y - inset * ny;
+        const pad = smooth(13, 7, abs(p.x)) * smooth(6, -1, p.y) * smooth(-14, -4, p.y);
+        const z = depth(x, y) + d - 5.8 * pad * smooth(2, -4.25, d);
+        points.push(place(x, y, z));
+        const frontNormal = vec(0.00224 * x, -0.146, 1).normalize();
+        const normal = frontNormal.multiplyScalar(cos(angle)).addScaledVector(vec(nx, ny, 0), sin(angle));
+        normals.push(normal.applyQuaternion(pose));
+        colors.push(acetate(x, y, z));
+      }
+      return new T.Vector2(widthAt(p.x) - 1.08 * nx, centerY + scaleY * p.y - 1.08 * ny);
+    }),
   );
-  for (const side of [-1, 1]) {
-    band(
-      [
-        [112, 943, 114, 4.5, 3.7],
-        [124, 943, 108, 4.4, 3.8],
-        [135, 941, 94, 3.7, 3.1],
-        [148, 939, 56, 2.95, 2.6],
-        [154, 937, 12, 2.8, 2.35],
-        [154, 935, -12, 3.35, 2.6],
-        [146, 926, -29, 3.35, 2.55],
-        [137, 908, -39, 2, 1.5],
-      ],
-      side,
-      60,
-      '#3c241e',
-      28,
-      vec(0, 1, 0),
-    );
-    band(
-      [
-        [114, 944, 117, 0, 0],
-        [115, 944, 117, 1.5, 1.25],
-        [119, 944, 115.5, 1.25, 1.1],
-        [120, 944, 114, 0, 0],
-      ],
-      side,
-      61,
-      '#e9b16e',
-      8,
-      vec(0, 1, 0),
-    );
+  const stride = sections.length;
+  let base = 0;
+  for (const loop of contours) {
+    for (let i = 0; i < loop.length; ++i)
+      for (let j = 0; j < stride - 1; ++j) {
+        const a = base + i * stride + j,
+          b = base + ((i + 1) % loop.length) * stride + j;
+        faces.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    base += loop.length * stride;
   }
-  // Lenses are drawn last. They catch the softboxes but cast no opaque shadow.
+  for (const tri of T.ShapeUtils.triangulateShape(contours[0], contours.slice(1))) {
+    const [a, b, c] = tri.map((i) => i * stride),
+      back = stride - 1;
+    faces.push(a, b, c, c + back, b + back, a + back);
+  }
+  const frame = new T.BufferGeometry().setFromPoints(points);
+  frame.setIndex(faces);
+  emit(
+    frame,
+    points,
+    (i) => normals[i],
+    (i) => colors[i],
+    60,
+  );
+
+  // Broad flat temples taper above the ears, then bend behind them.
+  const arm = [
+    [132.0, 946.8, 114.4, 7.35, 4.0],
+    [133.6, 946.7, 108.5, 7.4, 3.85],
+    [137.9, 946.5, 93, 6.85, 3.7],
+    [148, 944, 57, 5.9, 3.1],
+    [154, 940, 21, 4.1, 2.65],
+    [153, 936, -7, 3.85, 2.5],
+    [149, 932, -20, 4.1, 2.65],
+    [141, 921, -28, 4.65, 3.0],
+    [136, 911, -34, 4.4, 3.1],
+    [133, 908, -35, 0, 0],
+  ];
+  const square = (t) => Math.sign(t) * abs(t) ** 0.41;
   for (const side of [-1, 1]) {
     patch(
-      48,
-      4,
+      16,
+      36,
+      60,
+      (u, v) => {
+        const [x, y, z, w, d] = sweep(arm, v);
+        const dir = vec(...sweep(arm, v + 0.001))
+          .sub(vec(...sweep(arm, v - 0.001)))
+          .normalize();
+        const across = dir
+          .clone()
+          .cross(vec(0, 1, 0))
+          .normalize();
+        const up = across.clone().cross(dir);
+        const p = vec(x, y, z)
+          .addScaledVector(up, w * square(cos(PI * u)))
+          .addScaledVector(across, d * square(sin(PI * u)));
+        p.x *= side;
+        return [p.x, p.y, p.z, acetate(p.x, p.y, p.z)];
+      },
+      true,
+    );
+  }
+  // Lenses follow the cutouts, including the flatter top and rounder bottom.
+  for (const side of [-1, 1]) {
+    patch(
+      lens.length,
+      5,
       63,
       (u, v) => {
-        const [rimX, rimY] = shape(-PI * side * u);
-        const x = mix(64.5, rimX, v),
-          y = mix(922.5, rimY, v);
+        const edge = lens[Math.round(((1 - side * u) * lens.length) / 2) % lens.length];
+        const px = mix(34, edge.x, v * 1.01),
+          py = mix(0, edge.y, v * 1.01);
+        const x = side * widthAt(px),
+          y = centerY + py * scaleY;
         return [
-          x * side,
+          x,
           y,
-          glassDepth(x, y) + 3 * (1 - v * v),
-          new T.Color((((x - 64.5) / 108) * side + 0.5) ** 2, ((y - 922.5) / 83 + 0.5) ** 2, v ** 2),
+          depth(x, y) + 2.8 * (1 - v * v),
+          new T.Color((((px - 34) * side) / 50 + 0.5) ** 2, (py / 43 + 0.5) ** 2, v ** 2),
         ];
       },
       true,

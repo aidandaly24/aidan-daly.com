@@ -1,8 +1,10 @@
 # Portrait artwork
 
-The [homepage](https://aidan-daly.com/) and [close-up](https://aidan-daly.com/portrait/) share a single 3D model. The static site build uses the files checked into `public/assets/portrait-v8/`. No artwork tools run during deployment.
+The [homepage](https://aidan-daly.com/) and [close-up](https://aidan-daly.com/portrait/) share a single 3D model. The static site build uses the files checked into `public/assets/portrait-v9/`. No artwork tools run during deployment.
 
-![Front, three-quarter and side views with and without glasses](../../public/assets/portrait-v8/close-up.jpg)
+![Front, three-quarter and side views with and without glasses](../../public/assets/portrait-v9/close-up.jpg)
+
+The [glasses view](https://aidan-daly.com/portrait/#glasses) starts with the frames on. Their outline follows the [Percey Medium in Rye Tortoise](https://www.warbyparker.com/eyeglasses/percey/rye-tortoise?w=medium). The two lens openings move slightly inward to clear the character’s inner eye corners. Material 60 stores frame-local coordinates in its paint channels so the shader can draw the tortoiseshell pattern at every angle.
 
 ## Regenerating the artwork
 
